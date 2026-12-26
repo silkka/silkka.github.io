@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dungeon card game</title>
+<meta name="claude:search" content="A playable single-player card game prototype where the deck is a dungeon. You clear rooms of four cards by fighting monsters, springing traps, equipping weapons, drinking potions and casting spells, then spend gold in a shop and choose the next dungeon by its risk. Plum stone walls, torches and illustrated bone-coloured cards that tilt and fly. A roguelike deck builder based on the solo card game Scoundrel.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Grenze+Gotisch:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="bg" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <pattern id="brick" width="120" height="80" patternUnits="userSpaceOnUse">
+      <rect width="120" height="80" fill="#4d2344"/>
+      <path d="M0 0H120M0 40H120M30 0V40M90 40V80" stroke="#3b1935" stroke-width="5"/>
+      <path d="M34 6H112M-26 46H84M94 46H140" stroke="#5e2f53" stroke-width="3"/>
+      <rect x="33" y="44" width="54" height="34" fill="#532748"/>
+    </pattern>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ff8f5a" stop-opacity=".6"/><stop offset="1" stop-color="#ff8f5a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="deep" x2="0" y2="1"><stop offset="0" stop-color="#1f0c1d"/><stop offset="1" stop-color="#3a1833"/></linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#brick)"/>
+  <path d="M250 700V330C250 120 420 40 600 40s350 80 350 290V700z" fill="#6d3a60"/>
+  <path d="M250 700V330C250 120 420 40 600 40v26C440 66 284 140 284 330V700z" fill="#844a73"/>
+  <path d="M290 700V335C290 150 440 82 600 82s310 68 310 253V700z" fill="url(#deep)"/>
+  <path d="M600 40v42M430 74l22 38M770 74l-22 38M306 176l34 24M894 176l-34 24M250 330h40M910 330h40M250 450h40M910 450h40M250 570h40M910 570h40" stroke="#4d2344" stroke-width="6"/>
+  <path d="M0 700H1200V800H0z" fill="#33152d"/>
+  <path d="M0 700H1200M150 700L60 800M400 700L350 800M600 700V800M800 700L850 800M1050 700L1140 800M0 745H1200" stroke="#4d2344" stroke-width="5"/>
+  <g id="torch"><circle cx="150" cy="270" r="240" fill="url(#glow)"/>
+    <path d="M136 300h28l-7 120h-14z" fill="#2a1026"/><path d="M128 292h44l-6 22h-32z" fill="#a05a3c"/>
+    <path class="flame" d="M150 190c34 40 30 62 24 82q-8 22-24 22t-24-22c-6-24 12-34 24-82z" fill="#ff6a45"/>
+    <path class="flame b" d="M150 232c16 22 16 34 12 46q-4 12-12 12t-12-12c-4-14 6-20 12-46z" fill="#ffd59a"/></g>
+  <use href="#torch" x="900"/>
+</svg>
+
+<div class="app">
+  <header>
+    <b id="where">Dungeon 1</b>
+    <span id="fx"></span>
+    <span class="losses" id="losses"></span>
+    <span class="purse" id="gold" role="img"></span>
+    <button id="deckBtn">Deck <i id="deckN">39</i></button>
+    <button id="rulesBtn">Rules</button>
+  </header>
+  <main class="board" id="board">
+    <div class="room" id="room"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+    <div class="table">
+      <div class="slot small pile" id="pile"><span id="left">0</span></div>
+      <div class="arms"><div class="slot small" id="weapon"><span>No weapon</span></div></div>
+      <section class="panel">
+        <div class="hp" id="hp"><svg viewBox="0 0 100 92" aria-hidden="true"><path d="M50 88C-10 45 15 5 50 30 85 5 110 45 50 88Z" fill="#ff5d5d"/><path d="M50 88C110 45 85 5 50 30z" fill="#d93a4c"/></svg><div class="bar"><i id="bar"></i></div><b id="hpN">20</b></div>
+        <p id="hint" aria-live="polite"></p>
+        <div class="acts"><button id="run">Run</button><button id="sacrifice">Sacrifice</button></div>
+      </section>
+    </div>
+    <i id="ruler"></i>
+    <div class="layer" id="layer"></div>
+    <div class="layer fx" id="fxl"></div>
+  </main>
+  <section class="screen" id="screen" hidden></section>
+</div>
+<div class="hurt" id="hurt"></div>
+
+<dialog id="rules">
+  <h2>How to play</h2>
+  <p>Get through the whole deck without running out of health.</p>
+  <ul>
+    <li>Each room has four cards. Face three, in any order. The fourth stays for the next room. When the deck is empty, the last card is left behind, so save a bad one for it.</li>
+    <li><b>Monsters</b> (spades) cost health equal to their value. A weapon takes its power off that.</li>
+    <li><b>Weapons</b> (diamonds) are always used on monsters. After a kill, the weapon's power drops to that monster's value: kill a 2 and it is a 2. A monster above its power breaks it. A new weapon replaces the old one.</li>
+    <li><b>Sacrifice</b> a weapon with three or more kills to give it up. If you then win the dungeon, you get a random special weapon. More kills make it stronger. You keep one per dungeon, so after several sacrifices you choose.</li>
+    <li><b>Traps</b> (clubs) cost half their value, rounded down. Weapons do not help. From the second trap in a row, you also find coins.</li>
+    <li><b>Potions</b> (hearts) heal their value, up to 20 health. Only the first in each room works. The third potion in a row is an overdose and costs its value instead.</li>
+    <li><b>Spells</b> work when you pick them. Fireball burns the rest of the room, Frost nova keeps it and adds three more cards to choose from, and Teleport skips the next six cards.</li>
+    <li><b>Run</b> before facing a card to send the room to the bottom of the deck. You cannot run twice in a row.</li>
+    <li>In a row means with no other kind of card in between. It carries over from room to room.</li>
+    <li>J is 11, Q is 12, K is 13 and A is 14.</li>
+    <li>A win pays gold and sometimes a card. In the shop you can buy cards and remove or sell two per visit.</li>
+    <li>Then choose one of three roads on the map. Its monsters join your deck for good. Riskier roads climb to better places, with more gold and a better stop. Every step makes all the roads worse.</li>
+    <li>The dragon waits at the end of the map. Beat it to win the run.</li>
+    <li>You start every dungeon holding your starter sword, even if it broke in the last one. The shop sells upgrades.</li>
+    <li>A loss pays nothing and adds a monster: small after a low-risk dungeon, big after a high-risk one. You stay where you were on the map. The third loss ends the run.</li>
+  </ul>
+  <p>Keys: 1 to 4 pick a card, R runs, S sacrifices.</p>
+  <div class="row"><button id="restart">Start a new run</button><button class="main" data-close>Close</button></div>
+</dialog>
+<dialog id="deckView"><h2>Your deck</h2><div id="deckGrid"></div><p id="deckNote"></p><div class="row"><button class="main" data-close>Close</button></div></dialog>
+
+<script src="game.js"></script>
+<script src="art.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

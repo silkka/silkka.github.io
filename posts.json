@@ -1,5 +1,18 @@
 [
   {
+    "title": "Dungeon Card Game",
+    "description": "A solo card game where the deck is the dungeon. Fight through eight dungeons to the dragon, and build your deck on the way. Based on Scoundrel.",
+    "topic": "Games",
+    "date": "Dec 26, 2026",
+    "image_url": "/images/dungeonCardGame.png",
+    "external_links": [
+      "/games/dungeon/"
+    ],
+    "slug": "dungeon-card-game",
+    "category": "games",
+    "content": ""
+  },
+  {
     "title": "Square Game",
     "description": "Testing Raylib and Odin. Using template https://github.com/karl-zylinski/odin-raylib-hot-reload-game-template",
     "topic": "Games",
