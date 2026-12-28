@@ -3,13 +3,14 @@
 const Trip = (() => {
   const LANES = 5, SEASONS = ['Autumn', 'Winter', 'Spring', 'Summer'], RISK = { 1: 'Low risk', 2: 'Medium risk', 3: 'High risk' }, MEDALS = ['No medal', 'Bronze', 'Silver', 'Gold'];
   const box = $('trip'), calm = matchMedia('(prefers-reduced-motion: reduce)'), wait = ms => new Promise(ok => setTimeout(ok, ms));
-  let at = null, demo = false, busy = false, turn = 0;
+  let at = null, demo = false, busy = false, turn = 0, fresh = 0; // skill points from the last road
   const icon = place => `<img class="spot" src="places/${place}.png" alt="">`, carrots = n => `<span class="coins">${CARROT}<b>${n}</b></span>`, medal = m => `<i class="medal m${m}" title="${MEDALS[m]}"></i>`;
 
   // Every step goes through here, so that a run can be picked up again after closing the page.
   function ask(what, value) {
     const r = snowman.trip(what, value);
     if (r?.error) return r;
+    if (r && what === 'arrive') { const was = Tree.left; Tree.save(snowman.tree()); fresh = Math.max(0, Tree.left - was); }
     if (r) { at = r; if (!demo) ['won', 'over'].includes(r.trip.phase) ? store.set('trip', '') : store.set('trip', JSON.stringify(r.trip)); }
     return r;
   }
@@ -37,7 +38,7 @@ const Trip = (() => {
   function draw() {
     const t = at.trip, mine = ++turn;
     box.className = `screen ${t.phase}`;
-    box.innerHTML = `<div class="stand">${lives(t)}${carrots(t.purse)}<span title="Time on the road">${clock(t.ticks / 60)}</span>${gear(t)}<span class="gap"></span>${demo && t.phase !== 'won' ? '<b>The AI is choosing</b>' : ''}<button data-do="home">Menu</button></div>`
+    box.innerHTML = `<div class="stand">${lives(t)}${carrots(t.purse)}<span title="Time on the road">${clock(t.ticks / 60)}</span>${gear(t)}<span class="gap"></span>${demo && t.phase !== 'won' ? '<b>The AI is choosing</b>' : ''}${demo ? '' : `<button class="treeBtn">${Tree.label()}</button>`}<button data-do="home">Menu</button></div>`
       + (t.phase === 'path' ? map(HEAD[t.paths[0].place] || 'Choose your road') + `<div class="paths">${t.paths.map(card).join('')}</div>` : t.phase === 'place' ? visit(t) : t.phase === 'won' ? won(t) : '');
     box.scrollTop = 0;
     if (demo) think(mine); else ((t.phase === 'place' && t.free && box.querySelector('.goods button')) || box.querySelector('.main'))?.focus({ preventScroll: true });
@@ -82,16 +83,19 @@ const Trip = (() => {
   function visit(t) {
     const p = t.trail[t.trail.length - 1], kind = t.map[p.col][p.lane], place = at.places[kind], l = t.last;
     return `<div class="panel arrive"><div class="goal big">${icon(kind)}<div><h2>${place.name}</h2><p>${place.text}</p></div></div>
-      <div class="result">${medal(l.medal)}<p><b>${clock(l.ticks / 60)}</b> ${l.medal ? MEDALS[l.medal] + ' medal' : 'Too slow for a medal'}</p><p>${carrots(l.carrots)} found</p><p>${carrots(l.pay)} for the road</p>${l.bonus ? `<p>${carrots(l.bonus)} for the medal</p>` : ''}</div>
+      <div class="result">${medal(l.medal)}<p><b>${clock(l.ticks / 60)}</b> ${l.medal ? MEDALS[l.medal] + ' medal' : 'Too slow for a medal'}</p><p>${carrots(l.carrots)} found</p><p>${carrots(l.pay)} for the road</p>${l.bonus ? `<p>${carrots(l.bonus)} for the medal</p>` : ''}${l.show ? `<p>${carrots(l.show)} for tricks</p>` : ''}${l.extra ? `<p>${carrots(l.extra)} from skills</p>` : ''}${l.xp ? `<p><b>${l.xp}</b> experience</p>` : ''}</div>
+      ${fresh && !demo ? `<button class="treeBtn">Skill tree: ${fresh === 1 ? 'a new point' : `${fresh} new points`}</button>` : ''}
       ${t.goods.length ? `<div class="goods">${t.goods.map(g => `<button data-do="take" data-id="${g.id}" ${t.free || g.price <= t.purse ? '' : 'disabled'}><b>${g.name}</b><span>${g.text}</span>${t.free ? '<em>Take it</em>' : carrots(g.price)}</button>`).join('')}</div>` : ''}
       <button class="main" data-do="leave">To the map</button></div>`;
   }
   function won(t) {
     const seconds = t.ticks / 60, best = +store.get('run-best') || 0, mine = t.hand && !demo, better = mine && (!best || seconds < best);
     if (better) store.set('run-best', seconds);
-    return `<div class="panel"><h2>${demo ? 'The AI outlasted the summer' : 'You outlasted the summer'}</h2><p>The whole year in <b>${clock(seconds)}</b>, with ${t.kills} foes beaten and ${t.streak} of them in a row.${better ? best ? ` ${clock(best - seconds)} faster than your best!` : ' That is the time to beat.' : best ? ` Your best is ${clock(best)}.` : ''}${!mine && !demo ? ' The AI helped, so it does not count as a best time.' : ''}</p>
+    return `<div class="panel"><h2>${demo ? 'The AI outlasted the summer' : 'You outlasted the summer'}</h2><p>The whole year in <b>${clock(seconds)}</b>, with ${t.kills} foes beaten and ${t.streak} of them in a row.${t.combo ? ` The best combo was worth ${t.combo.toLocaleString('en')} points.` : ''}${demo ? '' : learned(t)}${better ? best ? ` ${clock(best - seconds)} faster than your best!` : ' That is the time to beat.' : best ? ` Your best is ${clock(best)}.` : ''}${!mine && !demo ? ' The AI helped, so it does not count as a best time.' : ''}</p>
       <div class="row">${t.medals.map(medal).join('')}</div></div>${map('')}<div class="row"><button class="main" data-do="new">Another year</button><button data-do="home">Menu</button></div>`;
   }
+
+  const learned = t => t.last.xp ? ` That was worth ${t.last.xp} experience${fresh ? `, and ${fresh === 1 ? 'a new skill point' : `${fresh} new skill points`}` : ''}.` : '';
 
   function light(i) {
     box.querySelectorAll('.lit').forEach(x => x.classList.remove('lit'));
@@ -135,7 +139,10 @@ const Trip = (() => {
 
   return {
     start, resume, shut, kept,
-    home() { ask('arrive'); snowman.play('medal'); open(); },
+    learned,
+    // After the skill tree, which may have changed his lives.
+    look() { if (!box.hidden && !busy) { ask(); draw(); } },
+    home() { ask('arrive'); snowman.play(fresh && !demo ? 'level' : 'medal'); open(); },
     // He melted for the last time. Tells how far he got.
     over() { ask('arrive'); return at.trip; },
     get demo() { return demo; },

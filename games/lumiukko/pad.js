@@ -2,8 +2,8 @@
 // else it moves the focus around and presses what has it.
 const Pad = (() => {
   // By place, not by letter: the lowest of the four jumps on every controller.
-  const HOLD = { 0: 'jump', 1: 'throw', 2: 'saber', 3: 'board', 4: 'rewind', 5: 'call', 6: 'hook', 7: 'gun' }, START = 9;
-  const NAMES = { xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', '', 'Start'], sony: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', '', 'Options'], nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '', '+'] };
+  const HOLD = { 0: 'jump', 1: 'throw', 2: 'saber', 3: 'board', 4: 'rewind', 5: 'call', 6: 'hook', 7: 'gun', 11: 'trick' }, START = 9;
+  const NAMES = { xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', '', 'Start', '', 'RS'], sony: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', '', 'Options', '', 'R3'], nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '', '+', '', 'RS'] };
   const LEFT = 1 << 20, RIGHT = 1 << 21, UP = 1 << 22, DOWN = 1 << 23, bit = i => 1 << i;
   let on = false, names = NAMES.xbox, used = null, was = 0, stale = 0, where = null, since = 0, again = 0, words = '';
 
@@ -13,7 +13,8 @@ const Pad = (() => {
     for (const p of pads()) {
       let b = 0;
       p.buttons.slice(0, 16).forEach((x, i) => { if (x.pressed || x.value > 0.3) b |= bit(i); });
-      const [x = 0, y = 0] = p.axes;
+      const [x = 0, y = 0, x2 = 0, y2 = 0] = p.axes;
+      if (p.mapping === 'standard' && Math.hypot(x2, y2) > 0.6) b |= bit(11);
       // Down takes more of a push, so that he does not fall through a plank when the stick is only a little off.
       if (b & bit(14) || x < -0.35) b |= LEFT; if (b & bit(15) || x > 0.35) b |= RIGHT;
       if (b & bit(12) || y < -0.6) b |= UP; if (b & bit(13) || y > 0.75) b |= DOWN;
@@ -23,7 +24,7 @@ const Pad = (() => {
     return all;
   }
   // What is on top now, and so gets the buttons. The level is null.
-  const top = () => $('link').open ? $('link') : !$('pause').hidden ? $('pause') : editing() ? $('editor') : !$('trip').hidden ? $('trip') : menu ? $('title') : !$('end').hidden ? $('end') : null;
+  const top = () => $('link').open ? $('link') : !$('tree').hidden ? $('tree') : !$('pause').hidden ? $('pause') : editing() ? $('editor') : !$('trip').hidden ? $('trip') : menu ? $('title') : !$('end').hidden ? $('end') : null;
 
   function mode(yes) {
     if (yes) { const id = used?.id || ''; names = NAMES[/054c|sony|playstation|dualsense|dualshock/i.test(id) ? 'sony' : /057e|nintendo|joy-con|pro controller/i.test(id) ? 'nintendo' : 'xbox']; }
@@ -31,12 +32,12 @@ const Pad = (() => {
     on = yes; document.body.classList.toggle('pad', on); help();
     if (now.level) onSnowman(now);
   }
-  const name = what => what === 'start' ? names[START] : names[Object.values(HOLD).indexOf(what)];
+  const name = what => what === 'start' ? names[START] : names[Object.keys(HOLD).find(i => HOLD[i] === what)];
   const tell = text => text.replace(/\{(\w+)\}/g, (_, what) => name(what));
   const keys = $('keys').innerHTML;
   function help() {
     const k = what => `<kbd>${name(what)}</kbd>`;
-    $('keys').innerHTML = !on ? keys : `<kbd>Stick</kbd> walk, and down to drop or for a longer rope ${k('jump')} jump, or kick off a wall ${k('gun')} hold to aim the smart pistol, let go to fire ${k('hook')} hold to hook a ring ${k('saber')} lightsaber ${k('throw')} snowball ${k('board')} skateboard ${k('call')} call the help of a killstreak ${k('rewind')} hold to turn back time ${k('start')} pause`
+    $('keys').innerHTML = !on ? keys : `<kbd>Stick</kbd> walk, and down to drop or for a longer rope ${k('jump')} jump, or kick off a wall ${k('gun')} hold to aim the smart pistol, let go to fire ${k('hook')} hold to hook a ring ${k('saber')} lightsaber ${k('throw')} snowball ${k('board')} skateboard ${k('trick')} in the air on it, a trick ${k('call')} call the help of a killstreak ${k('rewind')} hold to turn back time ${k('start')} pause`
       + (navigator.userActivation && !navigator.userActivation.hasBeenActive ? '<br><b>No sound? Click the page once. Browsers do not take a controller for an answer.</b>' : '');
   }
 
@@ -66,7 +67,7 @@ const Pad = (() => {
   }
   function back(box) {
     const id = box.id;
-    if (id === 'link') $('shut').click(); else if (id === 'pause') go(); else if (id === 'editor') $('leave').click(); else if (id === 'end') $('home').click();
+    if (id === 'link') $('shut').click(); else if (id === 'tree') Tree.shut(); else if (id === 'pause') go(); else if (id === 'editor') $('leave').click(); else if (id === 'end') $('home').click();
     else if (id === 'trip') { const leave = box.querySelector('[data-do=leave]'); leave ? show(leave) : box.querySelector('[data-do=home]')?.click(); }
   }
 
@@ -101,6 +102,7 @@ const Pad = (() => {
   for (const type of ['keydown', 'pointerdown']) addEventListener(type, e => { if (e.isTrusted) mode(false); }, true);
   requestAnimationFrame(step);
   return {
+    go: (box, way) => move(box, { left: LEFT, right: RIGHT, up: UP, down: DOWN }[way]),
     get on() { return on; }, get words() { return words; }, name, tell,
     rumble(ms, strong) { if (on) used?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: strong / 2 })?.catch?.(() => {}); },
   };

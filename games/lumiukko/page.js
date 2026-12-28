@@ -27,7 +27,9 @@ window.onSnowman = s => {
   const m = s.state === 'won' ? s.medal : s.medals.findLastIndex(x => x && s.time <= x) + 1;
   $('time').textContent = clock(s.time); $('worth').className = `medal m${m}`; $('worth').hidden = !s.medals[0]; $('until').textContent = m && s.state !== 'won' ? clock(s.medals[m - 1]) : '';
   $('clock').classList.toggle('soon', m > 0 && s.state === 'playing' && s.medals[m - 1] - s.time < 5);
-  streak(s, was, off);
+  streak(s, was, off); combo(s, was, off);
+  document.querySelector('[data-hold=trick]').hidden = !s.riding;
+  document.querySelector('[data-hold=saber]').classList.toggle('none', !s.blade); document.querySelector('[data-hold=gun]').classList.toggle('none', !s.gun);
   $('sand').style.setProperty('--left', s.sand); $('sand').setAttribute('aria-valuenow', Math.round(s.sand * 100)); $('sand').classList.toggle('back', s.back);
   if (s.driver !== 'human' && !menu) byBot = true;
   $('ai').setAttribute('aria-pressed', s.driver === 'bot'); $('ai').textContent = s.driver === 'bot' ? 'The AI plays' : 'Let the AI play';
@@ -54,12 +56,24 @@ function streak(s, was, off) {
     x.className = [has(i) && 'has', s.ready === i && 'ready', s.active >> i & 1 && 'active'].filter(Boolean).join(' ');
     x.style.setProperty('--done', has(i) ? 1 : Math.min(1, round / s.prices[i])); x.lastChild.textContent = has(i) ? (s.ready === i ? Pad.on ? Pad.name('call') : 'G' : '✓') : s.prices[i];
   });
-  const call = document.querySelector('[data-hold=call]'); call.classList.toggle('none', s.ready < 0); call.firstChild.src = `sprites/${HELP[Math.max(0, s.ready)][0]}.png`;
+  const call = document.querySelector('[data-hold=call]'); call.classList.toggle('none', s.ready < 0); call.hidden = s.ready < 0 && s.riding; // the trick button takes its place
+  call.firstChild.src = `sprites/${HELP[Math.max(0, s.ready)][0]}.png`;
   if (off || s.back || was.back || !('earned' in was) || was.level !== s.level) return;
   const fresh = s.earned & ~was.earned;
   if (fresh) { const i = 31 - Math.clz32(fresh); shout(`${s.streak} in a row!`, `${HELP[i][1]} ready`, HELP[i][0]); }
   else if (s.active & ~was.active) { const i = 31 - Math.clz32(s.active & ~was.active); shout(HELP[i][1] + '!', HELP[i][2], HELP[i][0]); }
   else if (was.streak >= s.prices[0] && !s.streak && s.state === 'playing') shout('Streak lost', `${was.streak} in a row`, '');
+}
+// The tricks he is in the middle of, and what became of them.
+function combo(s, was, off) {
+  const b = $('combo'), c = s.combo, same = was.level === s.level && !s.back;
+  if (off || s.back || s.state !== 'playing') { b.hidden = true; return; }
+  if (c?.links) { clearTimeout(combo.t); b.hidden = false; b.className = ''; b.firstChild.textContent = c.names.join(' + '); b.lastChild.textContent = `${c.points.toLocaleString('en')} × ${c.links}`; return; }
+  if (s.fell && !was.fell && same) { b.hidden = false; b.className = 'bad'; b.firstChild.textContent = was.combo?.names.join(' + ') || ''; b.lastChild.textContent = 'Fell off!'; clearTimeout(combo.t); combo.t = setTimeout(() => { b.hidden = true; }, 1500); return; }
+  if (!was.combo?.links || !same) { if (!same) b.hidden = true; return; }
+  if (s.score <= was.score) return;
+  b.className = 'good'; b.lastChild.textContent = `${(s.score - was.score).toLocaleString('en')} points!`;
+  clearTimeout(combo.t); combo.t = setTimeout(() => { b.hidden = true; }, 1500);
 }
 function shout(big, small, pic) {
   const b = $('shout'); b.hidden = false; b.innerHTML = `${pic ? `<img src="sprites/${pic}.png" alt="">` : ''}<div><b>${big}</b><span>${small}</span></div>`;
@@ -80,6 +94,7 @@ const TIPS = {
   back: ['Ouch! Hold R to turn back time.', 'Ouch! Hold the hourglass to turn back time.', 'Ouch! Hold {rewind} to turn back time.'],
   hook: ['Jump and hold V to hook the ring and swing. Let go to fly, or press Space to jump off it.', 'Jump and hold the hook to take the ring and swing. Let go to fly, or jump off it.', 'Jump and hold {hook} to hook the ring and swing. Let go to fly, or press {jump} to jump off it.'],
   saber: ['Press C to swing the lightsaber.', 'Press the green button to swing the lightsaber.', 'Press {saber} to swing the lightsaber.'],
+  trick: ['In the air on the skateboard, press T for a flip. The arrows change it, and holding on makes a grab. Let go before you land!', 'In the air on the skateboard, press ★ for a flip. The arrows change it, and holding on makes a grab. Let go before you land!', 'In the air on the skateboard, press {trick} for a flip. The stick changes it, and holding on makes a grab. Let go before you land!'],
   board: ['Press B to ride the skateboard. It is fast, jumps far, and runs over chilis.', 'Press the skateboard to ride it. It is fast, jumps far, and runs over chilis.', 'Press {board} to ride the skateboard. It is fast, jumps far, and runs over chilis.'],
 };
 // The AI behind the title just starts over.
@@ -90,13 +105,14 @@ function grilled() {
   $('end').classList.add('lost'); $('endTitle').textContent = 'Hävisit, joten sinut grillataan';
   $('endText').textContent = now.driver === 'human' ? 'You lost, so now you are being grilled.' : 'The AI lost, so now it is being grilled.';
   if (run) $('endText').textContent += ` ${run.trail.length} of 8 roads done, ${clock(run.ticks / 60)} on the way, and ${run.streak} foes in a row at best.`;
+  $('learn').hidden = !run; if (run) $('endText').textContent += Trip.learned(run);
   $('next').hidden = $('dare').hidden = true; $('back').hidden = from !== 'editor'; $('again').textContent = run ? 'Another year' : 'Try again'; $('again').classList.add('main');
   $('end').hidden = false; $('again').focus();
 }
 function finish() {
   if (now.state !== 'won' || idle()) return;
   if (now.trip) return Trip.home();
-  $('end').classList.remove('lost'); $('again').textContent = 'Again'; $('again').classList.remove('main');
+  $('end').classList.remove('lost'); $('learn').hidden = true; $('again').textContent = 'Again'; $('again').classList.remove('main');
   const last = now.number === LEVELS.length - 1, who = now.driver === 'human' ? 'You' : 'The AI';
   $('endTitle').textContent = last ? 'The sun has set' : `${now.level} is behind you`;
   $('endText').textContent = `${who} got home in ${clock(now.time)} with ${now.carrots} of ${now.of} carrots${now.melts ? ` and melted ${now.melts === 1 ? 'once' : now.melts + ' times'}` : ' and never melted'}.${last ? ' The snowman made it through the summer.' : ''}`;
@@ -135,7 +151,7 @@ function home() {
 // What the title says when somebody sent a level.
 function gift() {
   const run = !own && Trip.kept();
-  $('gift').hidden = !own; $('pitch').hidden = $('single').hidden = !!own; $('whole').hidden = !own;
+  $('gift').hidden = !own; $('pitch').hidden = $('single').hidden = !!own; $('whole').hidden = !own; document.querySelector('#title .treeBtn').hidden = !!own; // skills do not count there
   $('play').textContent = own ? 'Play' : run ? `Go on: road ${run.trail.length + 1} of 8` : 'Set out'; $('fresh').hidden = !run;
   $('levels').innerHTML = LEVELS.map((n, i) => { const best = +store.get('best-' + i) || 0; return `<button data-level="${i}">${best ? `<i class="medal m${+store.get(`best-${i}-medal`) || 0}"></i>` : ''}<span>${n}${best ? `<small>${clock(best)}</small>` : ''}</span></button>`; }).join('');
   if (!own) return;
@@ -182,7 +198,7 @@ addEventListener('pointermove', e => { if (!held.has(e.pointerId)) return; const
     // Behind the title, the AI is already playing.
     if (store.get('sound') === 'off') snowman.sound(false);
     volume(Math.min(100, Math.max(0, +(store.get('volume') ?? 100) || 0)));
-    snowman.calm(true); snowman.drive('bot'); gift();
+    Tree.load(); snowman.calm(true); snowman.drive('bot'); gift();
     await Editor.receive();
   } catch (e) { $('load').textContent = 'The game could not start: ' + e.message; throw e; }
 })();
