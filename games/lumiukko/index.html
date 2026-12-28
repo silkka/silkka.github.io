@@ -23,6 +23,7 @@
   <button class="soundBtn" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16 8.500q3 3.500 0 7M18.500 6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><input type="range" class="volume" min="0" max="100" step="5" aria-label="Volume">
   <button id="menuBtn">Menu</button>
 </header>
+<div id="mates" hidden aria-label="Your friends"></div>
 <div id="streak" hidden aria-label="Killstreak"></div>
 <p id="say" role="status" hidden></p>
 <div id="shout" role="status" hidden></div>
@@ -40,7 +41,7 @@
   <div class="panel" id="choose" hidden>
     <div id="gift" hidden><h2 id="giftName"></h2><p id="giftText"></p></div>
     <p id="pitch">Winter is far away for a snowman. Choose your road through the year, eight of them until midsummer, and be quick about it. The maps are new every time.</p>
-    <div class="row"><button class="main" id="play">Set out</button><button id="fresh" hidden>Start over</button><button class="treeBtn">Skill tree</button><button id="watch">Watch the AI</button><button id="build">Build a level</button><button id="whole" hidden>The whole game</button></div>
+    <div class="row"><button class="main" id="play">Set out</button><button id="fresh" hidden>Start over</button><button class="treeBtn">Factory</button><button id="withBtn">Play with friends</button><button id="watch">Watch the AI</button><button id="build">Build a level</button><button id="whole" hidden>The whole game</button></div>
     <div id="single"><h3>Or one level, against the clock</h3><div class="row" id="levels"></div></div>
     <div class="row"><button class="soundBtn" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16 8.500q3 3.500 0 7M18.500 6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><input type="range" class="volume" min="0" max="100" step="5" aria-label="Volume"></div>
     <p class="small" id="keys"><kbd>←</kbd> <kbd>→</kbd> walk <kbd>Space</kbd> jump, or kick off a wall <kbd>F</kbd> hold to aim the smart pistol, let go to fire <kbd>G</kbd> call the help of a killstreak <kbd>R</kbd> hold to turn back time <kbd>X</kbd> snowball <kbd>C</kbd> lightsaber <kbd>V</kbd> hold to hook a ring <kbd>B</kbd> skateboard <kbd>T</kbd> in the air on it, a trick <kbd>↓</kbd> drop, or longer rope <kbd>P</kbd> AI <kbd>Esc</kbd> menu</p>
@@ -48,13 +49,21 @@
 </main>
 
 <section class="screen" id="pause" hidden>
-  <div class="panel"><h2>Paused</h2><div class="row"><button class="main" id="go">Go on</button><button id="pauseAi">Let the AI play</button><button id="pauseMenu">Menu</button></div><div class="row"><button class="soundBtn" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16 8.500q3 3.500 0 7M18.500 6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><input type="range" class="volume" min="0" max="100" step="5" aria-label="Volume"></div></div>
+  <div class="panel"><h2 id="pauseTitle">Paused</h2><div class="row"><button class="main" id="go">Go on</button><button id="pauseAi">Let the AI play</button><button id="pauseMenu">Menu</button></div><div class="row"><button class="soundBtn" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16 8.500q3 3.500 0 7M18.500 6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><input type="range" class="volume" min="0" max="100" step="5" aria-label="Volume"></div></div>
 </section>
 <section class="screen" id="end" hidden>
-  <div class="panel"><i id="endMedal" class="medal big" hidden></i><h2 id="endTitle"></h2><p id="endText"></p><div class="row"><button class="main" id="next">Next</button><button id="dare" class="main">Share your time</button><button id="again">Again</button><button class="treeBtn" id="learn" hidden>Skill tree</button><button id="back">Back to building</button><button id="home">Menu</button></div></div>
+  <div class="panel"><i id="endMedal" class="medal big" hidden></i><h2 id="endTitle"></h2><p id="endText"></p><div class="row"><button class="main" id="next">Next</button><button id="dare" class="main">Share your time</button><button id="again">Again</button><button class="treeBtn" id="learn" hidden>Factory</button><button id="back">Back to building</button><button id="home">Menu</button></div></div>
 </section>
+<section class="screen" id="lobby" aria-label="Play with friends" hidden><div class="panel">
+  <h2 id="lobbyTitle"></h2><p id="lobbyText" role="status"></p>
+  <label class="who">Your name <input id="lobbyName" maxlength="16" placeholder="Snowman" autocomplete="off"></label>
+  <div id="lobbyLink"><input id="lobbyUrl" readonly aria-label="Link for your friends"><button id="lobbyCopy">Copy the link</button></div>
+  <ul id="crew"></ul>
+  <div class="row"><button class="main" id="lobbyGo"></button><button id="lobbyBack">Menu</button></div>
+  <p class="small" id="lobbyNote">Your browsers talk straight to each other, so your friends’ computers can see your IP address. So can the servers that introduce them, PeerJS and Google.</p>
+</div></section>
 <section class="screen" id="trip" aria-label="The road through the year" hidden></section>
-<section class="screen" id="tree" aria-label="Skill tree" hidden></section>
+<section class="screen" id="tree" aria-label="Factory and skills" hidden></section>
 <div id="editor" hidden>
   <div class="bar top">
     <select id="shelf" aria-label="Your levels"></select>
@@ -76,6 +85,8 @@
 <script src="page.js"></script>
 <script src="editor.js"></script>
 <script src="trip.js"></script>
+<script src="net.js"></script>
+<script src="factory.js"></script>
 <script src="tree.js"></script>
 <script src="pad.js"></script>
 </body>

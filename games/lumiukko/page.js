@@ -27,7 +27,7 @@ window.onSnowman = s => {
   const m = s.state === 'won' ? s.medal : s.medals.findLastIndex(x => x && s.time <= x) + 1;
   $('time').textContent = clock(s.time); $('worth').className = `medal m${m}`; $('worth').hidden = !s.medals[0]; $('until').textContent = m && s.state !== 'won' ? clock(s.medals[m - 1]) : '';
   $('clock').classList.toggle('soon', m > 0 && s.state === 'playing' && s.medals[m - 1] - s.time < 5);
-  streak(s, was, off); combo(s, was, off);
+  streak(s, was, off); combo(s, was, off); Net.mates(s, off);
   document.querySelector('[data-hold=trick]').hidden = !s.riding;
   document.querySelector('[data-hold=saber]').classList.toggle('none', !s.blade); document.querySelector('[data-hold=gun]').classList.toggle('none', !s.gun);
   $('sand').style.setProperty('--left', s.sand); $('sand').setAttribute('aria-valuenow', Math.round(s.sand * 100)); $('sand').classList.toggle('back', s.back);
@@ -43,8 +43,10 @@ window.onSnowman = s => {
   const lost = s.state === 'lost', over = lost && !s.rescue; // he may still turn back time
   if (over && (was.state !== 'lost' || was.rescue)) setTimeout(menu ? again : grilled, was.rescue ? 500 : 1700);
   if (!won && !lost) $('end').hidden = true;
-  $('ai').hidden = lost;
+  $('ai').hidden = lost; $('sand').hidden = document.querySelector('[data-hold=rewind]').hidden = !!s.mates;
 };
+// The top of the page can take one line or two. What hangs below it moves along.
+new ResizeObserver(() => { const h = $('hud').offsetHeight; if (h) document.body.style.setProperty('--hud', h + 'px'); }).observe($('hud'));
 // Which controls he has: a controller while one is in use, or else fingers or keys.
 const fingers = () => !Pad.on && matchMedia('(pointer: coarse)').matches;
 const idle = () => menu || editing() || !$('trip').hidden;
@@ -81,7 +83,7 @@ function shout(big, small, pic) {
 }
 function say() {
   const s = now, touch = fingers(), words = idle() || s.painting || s.back || s.state === 'won' ? ''
-    : s.rescue ? `Melted! ${Pad.on ? `Hold ${Pad.name('rewind')}` : touch ? 'Hold the hourglass' : 'Hold R'} to turn back time${s.state === 'lost' ? ', or you will be grilled!' : '.'}` : s.state === 'lost' ? '' : s.driver === 'agent' ? 'Someone else’s AI has the controls. Time stands still while it thinks. Press anything to take over.'
+    : s.mates && Net.hint(s) ? Net.hint(s) : s.rescue ? `Melted! ${Pad.on ? `Hold ${Pad.name('rewind')}` : touch ? 'Hold the hourglass' : 'Hold R'} to turn back time${s.state === 'lost' ? ', or you will be grilled!' : '.'}` : s.state === 'lost' ? '' : s.driver === 'agent' ? 'Someone else’s AI has the controls. Time stands still while it thinks. Press anything to take over.'
     : s.tip ? Pad.on ? Pad.tell(TIPS[s.tip][2]) : TIPS[s.tip][touch ? 1 : 0] : performance.now() < hintUntil ? s.hint : s.state === 'melted' ? `Melted! Back to the last lantern. ${s.lives === 1 ? 'This is your last try.' : `${s.lives} tries left.`}` : s.sun === 'staring' ? 'The sun is staring! Into the shade!' : s.sun === 'waking' ? 'The sun is waking up…' : '';
   $('say').hidden = !words; $('say').textContent = words || '';
 }
@@ -101,18 +103,20 @@ const TIPS = {
 function again() { if (now.state !== 'lost' || !menu || editing()) return; own ? snowman.startLevel(Editor.text(own)) : snowman.start(chosen); snowman.drive('bot'); }
 function grilled() {
   if (now.state !== 'lost' || now.rescue || idle()) return;
-  const run = now.trip && Trip.over();
+  const run = now.trip && Trip.over(), us = !!now.mates;
+  if (us && Net.guest && !run) return Net.arrived();
   $('end').classList.add('lost'); $('endTitle').textContent = 'Hävisit, joten sinut grillataan';
-  $('endText').textContent = now.driver === 'human' ? 'You lost, so now you are being grilled.' : 'The AI lost, so now it is being grilled.';
+  $('endText').textContent = us ? 'You lost, so now you are all being grilled.' : now.driver === 'human' ? 'You lost, so now you are being grilled.' : 'The AI lost, so now it is being grilled.';
   if (run) $('endText').textContent += ` ${run.trail.length} of 8 roads done, ${clock(run.ticks / 60)} on the way, and ${run.streak} foes in a row at best.`;
   $('learn').hidden = !run; if (run) $('endText').textContent += Trip.learned(run);
   $('next').hidden = $('dare').hidden = true; $('back').hidden = from !== 'editor'; $('again').textContent = run ? 'Another year' : 'Try again'; $('again').classList.add('main');
-  $('end').hidden = false; $('again').focus();
+  $('again').hidden = Net.guest; if (Net.guest) $('endText').textContent += ' Your friend can start another year.';
+  $('end').hidden = false; (Net.guest ? $('home') : $('again')).focus();
 }
 function finish() {
   if (now.state !== 'won' || idle()) return;
   if (now.trip) return Trip.home();
-  $('end').classList.remove('lost'); $('learn').hidden = true; $('again').textContent = 'Again'; $('again').classList.remove('main');
+  $('end').classList.remove('lost'); $('learn').hidden = true; $('again').hidden = false; $('again').textContent = 'Again'; $('again').classList.remove('main');
   const last = now.number === LEVELS.length - 1, who = now.driver === 'human' ? 'You' : 'The AI';
   $('endTitle').textContent = last ? 'The sun has set' : `${now.level} is behind you`;
   $('endText').textContent = `${who} got home in ${clock(now.time)} with ${now.carrots} of ${now.of} carrots${now.melts ? ` and melted ${now.melts === 1 ? 'once' : now.melts + ' times'}` : ' and never melted'}.${last ? ' The snowman made it through the summer.' : ''}`;
@@ -144,7 +148,7 @@ function begin(level) {
 }
 const focusGame = () => { document.activeElement?.blur(); document.querySelector('body > canvas')?.focus(); };
 function home() {
-  menu = true; Trip.shut(); snowman.trip('drop'); snowman.pause(true); snowman.calm(true); $('title').hidden = false; $('end').hidden = true;
+  Net.leave(); menu = true; Trip.shut(); snowman.trip('drop'); snowman.pause(true); snowman.calm(true); $('title').hidden = false; $('end').hidden = true;
   if (from === 'editor') { own = null; from = ''; }
   own ? snowman.startLevel(Editor.text(own)) : snowman.start(chosen); snowman.drive('bot'); gift(); onSnowman(now);
 }
@@ -174,14 +178,14 @@ VOLUME.forEach(x => {
   x.onchange = () => snowman.play('carrot');
   x.onpointerup = () => { if (x.closest('header')) setTimeout(focusGame); };
 });
-$('menuBtn').onclick = () => from === 'editor' ? Editor.open() : home(); $('home').onclick = home;
+$('menuBtn').onclick = () => Net.road ? Pad.pause() : from === 'editor' ? Editor.open() : home(); $('home').onclick = home;
 $('next').onclick = () => begin(now.number + 1);
 $('again').onclick = () => now.trip ? Trip.start(Trip.demo) : begin(chosen);
 $('dare').onclick = () => Editor.share(own);
 $('back').onclick = () => Editor.open();
 $('whole').onclick = () => { own = null; from = ''; history.replaceState(null, '', location.pathname); gift(); snowman.start(chosen); snowman.drive('bot'); };
 $('build').onclick = () => Editor.open();
-addEventListener('keydown', e => { if (e.key === 'Escape' && now.level && !menu && !editing() && !$('link').open) $('menuBtn').click(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pause').hidden) return $('go').click(); if (e.key === 'Escape' && !$('lobby').hidden) return Net.back(); if (e.key === 'Escape' && now.level && !menu && !editing() && !$('link').open) $('menuBtn').click(); });
 
 // The buttons on a touch screen. Several can be held at once.
 const held = new Map(), press = () => window.snowman?.hold([...held.values(), Pad.words].join(' '));
@@ -199,6 +203,6 @@ addEventListener('pointermove', e => { if (!held.has(e.pointerId)) return; const
     if (store.get('sound') === 'off') snowman.sound(false);
     volume(Math.min(100, Math.max(0, +(store.get('volume') ?? 100) || 0)));
     Tree.load(); snowman.calm(true); snowman.drive('bot'); gift();
-    await Editor.receive();
+    await Editor.receive(); Net.receive();
   } catch (e) { $('load').textContent = 'The game could not start: ' + e.message; throw e; }
 })();

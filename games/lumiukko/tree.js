@@ -1,5 +1,5 @@
-// The skill tree: a web that can be dragged and zoomed. The skills and the rules are in tree/tree.go, and this only
-// shows them and passes on what is picked. What he has learned is kept in the browser.
+// The screen with the factory (see factory.js) and the skills: a web that can be dragged and zoomed. The skills and their
+// rules are in tree/tree.go, and this only shows them and passes on what is picked. What he has learned is kept in the browser.
 const Tree = (() => {
   const box = $('tree'), S = 'http://www.w3.org/2000/svg', HALF = 1040, SIZE = { start: 104, small: 50, notable: 82, keystone: 108 }, KIND = { small: 'Skill', notable: 'Big skill', keystone: 'Keystone', start: 'Where it all begins' };
   // What the skills show, by the first part of their id that is found here.
@@ -9,19 +9,28 @@ const Tree = (() => {
     'help.ring.big': 'parcel', 'help.back.big': 'storm', 'help.back': 'volley', 'help.key': 'volcano', 'help.outer': 'volley', help: 'copter', 'blade.outer': 'icicle', blade: '', 'shots.back.big': 'volley', 'shots.back': 'snowball', 'shots.key': 'icicle', 'shots.outer': 'board', shots: 'pistol',
   };
   const pic = id => { let k = id; while (k && !(k in PICS)) k = k.slice(0, Math.max(0, k.lastIndexOf('.'))); return PICS[k] ? `<img src="sprites/${PICS[k]}.png" alt="">` : '<i class="saber"></i>'; };
-  let at = null, nodes = new Map(), lines = [], field, web, about, view = { x: 0, y: 0, k: 0.5 }, picked = '', opener = null, ran = false; // whether the game ran before this opened
+  let at = null, nodes = new Map(), lines = [], field, web, about, view = { x: 0, y: 0, k: 0.5 }, picked = '', opener = null, ran = false, showing = 'yard'; // whether the game ran before this opened
 
-  const save = r => { if (r?.state) { at = r; store.set('tree', JSON.stringify(r.state)); badge(); } return r; };
-  // After the game has started: what he learned before. After a road: what he learned on it.
-  function load() { const kept = store.get('tree'); const r = kept ? snowman.tree('load', kept) : null; save(r?.state ? r : snowman.tree()); }
+  const COLORS = ['white', 'blue', 'red'];
+  // Everything he has is kept at once: a flask is either in the study or in a skill.
+  function keep() { store.set('factory', snowman.factory('save')); store.set('tree', JSON.stringify(at.state)); }
+  const save = r => { if (r?.state) { at = r; keep(); badge(); } return r; };
+  // After the game has started: what he had before.
+  function load() { const yard = store.get('factory'), kept = store.get('tree'); if (yard) snowman.factory('load', yard); const r = kept ? snowman.tree('load', kept) : null; save(r?.state ? r : snowman.tree()); }
   function badge() { for (const b of document.querySelectorAll('.treeBtn')) b.innerHTML = label(); }
-  const label = () => `Skill tree${at?.left ? `<b class="count" aria-label="${at.left} points to spend">${at.left}</b>` : ''}`;
-  const points = n => `${n} point${n === 1 ? '' : 's'}`;
+  const enough = cost => cost.every((n, i) => n <= at.stock[i]);
+  // A mark when the study has nothing to do, although there are flasks for something.
+  const waits = () => at && !at.state.goal && at.state.taken.length < at.most && web_().some(n => !has(n.id) && n.near.some(has) && enough(n.cost));
+  const web_ = () => web_.all ||= snowman.tree('web').nodes;
+  const label = () => `Factory${waits() ? '<b class="count" aria-label="There are flasks for a skill">!</b>' : ''}`;
+  const cost = c => c.map((n, i) => n ? `<span class="cost1">${Works.icon(8 + i)}${n}</span>` : '').join('') || 'nothing';
+  // The small ones share their names, so what they do says more.
+  const says = n => n.kind === 'small' ? n.text[0] : n.name, named = id => { const n = web_().find(n => n.id === id); return n.kind === 'small' ? `${n.name} (${n.text[0]})` : n.name; };
 
   function build() {
     const { nodes: all, themes } = snowman.tree('web');
-    box.innerHTML = `<div class="stand"><h2>Skill tree</h2><span id="treeLevel"></span><span class="xp" role="meter" aria-label="Experience" aria-valuemin="0"><i></i><small></small></span><b id="treeLeft"></b><span class="gap"></span><button id="treeClear">Take all back</button><button id="treeShut" class="main">Done</button></div>
-      <div class="field"><div class="web"><svg viewBox="${-HALF} ${-HALF} ${HALF * 2} ${HALF * 2}" aria-hidden="true"></svg></div>
+    box.innerHTML = `<div class="stand"><div class="tabs"><button data-tab="yard">Factory</button><button data-tab="web">Skills</button></div><span id="flasks"></span><button id="goal"></button><span class="gap"></span><button id="treeClear">Take all back</button><button id="treeShut" class="main">Done</button></div>
+      <div class="yard"></div><div class="field"><div class="web"><svg viewBox="${-HALF} ${-HALF} ${HALF * 2} ${HALF * 2}" aria-hidden="true"></svg></div>
       <aside class="sum"></aside><div class="zoom"><button data-zoom="1.4" aria-label="Closer">+</button><button data-zoom="0.714" aria-label="Further away">−</button><button data-zoom="0" aria-label="The whole tree">⤢</button></div><div class="about" role="status" hidden></div></div>`;
     field = box.querySelector('.field'); web = box.querySelector('.web'); about = box.querySelector('.about');
     const svg = web.firstChild, byId = new Map(all.map(n => [n.id, n]));
@@ -40,10 +49,13 @@ const Tree = (() => {
     }
     for (const [id, name] of Object.entries(themes)) {
       const key = byId.get(id + '.key'), d = Math.hypot(key.x, key.y), s = document.createElement('span');
-      s.className = 'theme'; s.textContent = name; s.style.left = `${key.x / d * (d + 88) + HALF}px`; s.style.top = `${key.y / d * (d + 88) + HALF}px`; s.style.translate = `${key.x / d * 50 - 50}% ${key.y / d * 50 - 50}%`; // away from the middle web.append(s);
+      s.className = 'theme'; s.textContent = name; s.style.left = `${key.x / d * (d + 88) + HALF}px`; s.style.top = `${key.y / d * (d + 88) + HALF}px`; s.style.translate = `${key.x / d * 50 - 50}% ${key.y / d * 50 - 50}%`; // away from the middle
+      web.append(s);
     }
     $('treeShut').onclick = shut;
     $('treeClear').onclick = () => { save(snowman.tree('clear')); picked = ''; tell(null); draw(); snowman.play('puff'); };
+    $('goal').onclick = () => { const g = at.state.goal; tab('web'); if (g) { bring(nodes.get(g)); tell(g); } };
+    box.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); };
     hands();
   }
 
@@ -52,15 +64,27 @@ const Tree = (() => {
     const mine = new Set(['start', ...at.state.taken]);
     for (const [id, n] of nodes) {
       const near = !mine.has(id) && n.near.some(x => mine.has(x));
-      n.b.classList.toggle('taken', mine.has(id)); n.b.classList.toggle('near', near && at.left > 0);
+      n.b.classList.toggle('taken', mine.has(id)); n.b.classList.toggle('near', near && enough(n.cost)); n.b.classList.toggle('goal', id === at.state.goal);
       n.b.setAttribute('aria-label', `${n.name}. ${n.text.join('. ')}${mine.has(id) ? '. Learned' : ''}`);
     }
     for (const [l, a, b] of lines) l.setAttribute('class', mine.has(a) && mine.has(b) ? 'taken' : '');
-    $('treeLevel').textContent = `Level ${at.level}`; const xp = box.querySelector('.xp');
-    xp.style.setProperty('--done', at.need ? at.have / at.need : 1); xp.lastChild.textContent = at.need ? `${at.have}/${at.need}` : 'The highest there is'; xp.setAttribute('aria-valuenow', at.have); xp.setAttribute('aria-valuemax', at.need || at.have);
-    $('treeLeft').textContent = at.left ? `${points(at.left)} to spend` : 'No points left'; $('treeLeft').classList.toggle('some', at.left > 0);
-    $('treeClear').disabled = !at.state.taken.length;
-    box.querySelector('.sum').innerHTML = at.sum.length ? `<h3>What it comes to</h3>${at.sum.map(s => `<p>${s}</p>`).join('')}` : '<h3>Nothing learned yet</h3><p>Every road you play yourself gives experience, also a lost one. Skills work on the run through the year, and you can always take the points back.</p>';
+    $('treeClear').disabled = !at.state.taken.length; top();
+    box.querySelector('.sum').innerHTML = at.sum.length ? `<h3>What it comes to</h3>${at.sum.map(s => `<p>${s}</p>`).join('')}` : '<h3>Nothing learned yet</h3><p>Skills cost flasks from your factory. Pick one, and the study learns it with all on the way as soon as the flasks are there. Skills work on the run through the year, and you can always give them back for all their flasks.</p>';
+  }
+
+  // What stands above both screens: the flasks in the study, and how far it is with the goal.
+  function top() {
+    const g = at.state.goal, n = g && web_().find(n => n.id === snowman.tree('path', g).way[0]), key = JSON.stringify([at.stock, g, n?.id]); if (top.was === key) return; top.was = key;
+    $('flasks').innerHTML = at.stock.map((n, i) => `<span title="${COLORS[i]} flasks">${Works.icon(8 + i)}${n}</span>`).join('');
+    const all = n ? n.cost.reduce((a, b) => a + b, 0) : 1, have = n ? n.cost.reduce((a, c, i) => a + Math.min(c, at.stock[i]), 0) : 0;
+    $('goal').style.setProperty('--done', have / all); $('goal').innerHTML = n ? `<b>${says(n)}</b>${n.id === g ? '' : `<small>on the way to ${says(nodes.get(g))}</small>`}<span>${n.cost.map((c, i) => c ? `${Works.icon(8 + i)}${Math.min(c, at.stock[i])}/${c}` : '').join(' ')}</span>` : '<b>No goal</b><small>Choose a skill to learn</small>';
+  }
+  // The factory tells what the study has.
+  function flasks(stock) { if (stock.every((n, i) => n === at.stock[i])) return; at.stock = stock; top(); }
+  function learned(ids) { save(snowman.tree()); draw(); Works.say(`Learned: ${ids.map(named).join(', ')}`, true); }
+  function tab(which) {
+    showing = which; box.dataset.tab = which; box.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === which)); $('treeClear').hidden = which !== 'web';
+    if (which === 'yard') { tell(null); keep(); Works.show(box.querySelector('.yard')); } else { Works.hide(); save(snowman.tree()); draw(); show(); if (Pad.on) nodes.get(at.state.goal || at.state.taken.at(-1) || 'start').b.focus({ preventScroll: true }); }
   }
 
   // ---------- moving around ----------
@@ -85,14 +109,14 @@ const Tree = (() => {
   const flat = () => matchMedia('(pointer: coarse)').matches && !Pad.on;
   function tell(id) {
     picked = id || '';
-    const way = id && !has(id) ? snowman.tree('path', id) : [], on = new Set(way);
+    const { way, cost: sum } = id && !has(id) ? snowman.tree('path', id) : { way: [], cost: [0, 0, 0] }, on = new Set(way);
     for (const [k, n] of nodes) { n.b.classList.toggle('way', on.has(k)); n.b.classList.toggle('picked', k === id); }
     for (const [l, a, b] of lines) l.classList.toggle('way', on.has(a) && (on.has(b) || has(b)) && step(way, a, b) || on.has(b) && has(a) && step(way, b, a));
     about.hidden = !id; if (!id) return;
-    const n = nodes.get(id), enough = way.length <= at.left, mine = has(id);
-    const cost = id === 'start' ? '' : mine ? (flat() ? '' : 'Learned. Click to take the point back.') : enough ? `${points(way.length)}${way.length > 1 ? ' with all on the way' : ''}` : `Takes ${points(way.length)}, and you have ${at.left || 'none'}`;
+    const n = nodes.get(id), mine = has(id), goal = id === at.state.goal, full = !mine && at.state.taken.length + way.length > at.most, now_ = enough(sum), touch = flat();
+    const text = id === 'start' ? '' : mine ? `${cost(n.cost)} ${touch ? '' : 'Learned. Click to get its flasks back.'}` : `${cost(sum)}${way.length > 1 ? `<span>for ${way.length} skills on the way</span>` : ''}${full ? `<br>He can only remember ${at.most} skills.` : goal ? '<br>The study is working on this.' : touch ? '' : `<br>Click to ${now_ ? 'learn it' : 'make it the goal'}.`}`;
     about.className = `about ${n.kind}`;
-    about.innerHTML = `<em>${KIND[n.kind]}</em><h3>${n.name}</h3>${(n.text.length ? n.text : ['He was built here.']).map(t => `<p>${t}</p>`).join('')}<p class="cost ${mine || enough ? '' : 'dear'}">${cost}</p>${flat() && id !== 'start' ? `<button class="main" ${mine || enough ? '' : 'disabled'}>${mine ? 'Take the point back' : 'Learn it'}</button>` : ''}`;
+    about.innerHTML = `<em>${KIND[n.kind]}</em><h3>${n.name}</h3>${(n.text.length ? n.text : ['He was built here.']).map(t => `<p>${t}</p>`).join('')}<p class="cost ${mine || now_ ? '' : 'dear'}">${text}</p>${touch && id !== 'start' ? `<button class="main" ${full ? 'disabled' : ''}>${mine ? 'Give it back' : goal ? 'Not now' : now_ ? 'Learn it' : 'Make it the goal'}</button>` : ''}`;
     place();
   }
   // Whether two skills are next to each other on the way there.
@@ -104,12 +128,12 @@ const Tree = (() => {
   }
   function pick(id) {
     if (id === 'start') return;
-    const mine = has(id), r = snowman.tree(mine ? 'back' : 'take', id);
+    const mine = has(id), r = mine ? snowman.tree('back', id) : snowman.tree('aim', id === at.state.goal ? '' : id);
     if (r?.error) {
       nodes.get(id).b.animate([{ rotate: '0deg' }, { rotate: '7deg' }, { rotate: '-7deg' }, { rotate: '0deg' }], 220);
       const c = about.querySelector('.cost'); if (c && mine) { c.textContent = 'Other skills hang on this one.'; c.classList.add('dear'); } return;
     }
-    save(r); snowman.play(mine ? 'puff' : 'learn'); draw(); tell(id);
+    save(r); snowman.play(mine ? 'puff' : r.learned?.length ? 'learn' : 'lock'); draw(); tell(id);
   }
 
   function hands() {
@@ -142,12 +166,11 @@ const Tree = (() => {
 
   function open() {
     if (!nodes.size) build();
-    opener = document.activeElement; ran = !now.paused; if (ran) snowman.pause(true); save(snowman.tree()); box.hidden = false; picked = ''; tell(null); draw();
-    view = { x: 0, y: 0, k: Math.max(least(), 0.62) }; show();
-    if (Pad.on) nodes.get(at.state.taken.at(-1) || 'start').b.focus({ preventScroll: true });
+    opener = document.activeElement; ran = !now.paused; if (ran) snowman.pause(true); save(snowman.tree()); box.hidden = false; picked = ''; top.was = ''; tell(null); draw();
+    view = { x: 0, y: 0, k: Math.max(least(), 0.62) }; show(); tab(showing);
   }
   function shut() {
-    box.hidden = true; if (ran) snowman.pause(false); Trip.look(); badge();
+    Works.hide(); save(snowman.tree()); box.hidden = true; if (ran) snowman.pause(false); Trip.look(); badge(); Net.skills();
     if (opener?.isConnected) opener.focus({ preventScroll: true });
   }
   document.addEventListener('click', e => { if (e.target.closest('.treeBtn')) open(); });
@@ -155,8 +178,17 @@ const Tree = (() => {
   addEventListener('keydown', e => {
     if (box.hidden) return;
     const way = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
-    if (e.key === 'Escape') shut(); else if (way) Pad.go(box, way); else if (e.key === '+') zoom(1.25); else if (e.key === '-') zoom(0.8); else return e.stopPropagation();
+    if (showing === 'yard' && Works.key(e)) { e.preventDefault(); return e.stopPropagation(); }
+    if (Works.picking && (way || e.key === 'Tab')) return way && (Pad.go($('recipes'), way), e.preventDefault()), e.stopPropagation();
+    if (e.key === 'Escape') shut(); else if (showing === 'yard') return e.stopPropagation(); else if (way) Pad.go(box, way); else if (e.key === '+') zoom(1.25); else if (e.key === '-') zoom(0.8); else return e.stopPropagation();
     e.preventDefault(); e.stopPropagation();
   }, true);
-  return { load, open, shut, label, save, get left() { return at?.left || 0; } };
+  // A road has brought something, and the factory went on working in the meantime. Tells which skills that gave.
+  function bring_(last) {
+    if (!last?.haul || !Object.values(last.haul).some(Boolean)) return [];
+    snowman.factory('bring', JSON.stringify(last.haul), last.ticks | 0); const got = snowman.factory('run', 0).learned; save(snowman.tree()); return got.map(named);
+  }
+  const haul = h => [h.snow, h.carrot, h.wood, h.chili].map((n, i) => n ? `<span class="cost1">${Works.icon(i)}${n}</span>` : '').join('') + (h.bolts ? `<span class="cost1">${Works.BOLT}${h.bolts}</span>` : '');
+  addEventListener('pagehide', () => { if (at) keep(); });
+  return { load, open, shut, label, save, keep, tab, flasks, learned, haul, bring: bring_, get goal() { return at?.state.goal || ''; }, get yard() { return !box.hidden && showing === 'yard'; } };
 })();

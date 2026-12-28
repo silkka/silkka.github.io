@@ -24,7 +24,7 @@ const Pad = (() => {
     return all;
   }
   // What is on top now, and so gets the buttons. The level is null.
-  const top = () => $('link').open ? $('link') : !$('tree').hidden ? $('tree') : !$('pause').hidden ? $('pause') : editing() ? $('editor') : !$('trip').hidden ? $('trip') : menu ? $('title') : !$('end').hidden ? $('end') : null;
+  const top = () => $('link').open ? $('link') : !$('lobby').hidden ? $('lobby') : Works.picking ? $('recipes') : !$('tree').hidden ? $('tree') : !$('pause').hidden ? $('pause') : editing() ? $('editor') : !$('trip').hidden ? $('trip') : menu ? $('title') : !$('end').hidden ? $('end') : null;
 
   function mode(yes) {
     if (yes) { const id = used?.id || ''; names = NAMES[/054c|sony|playstation|dualsense|dualshock/i.test(id) ? 'sony' : /057e|nintendo|joy-con|pro controller/i.test(id) ? 'nintendo' : 'xbox']; }
@@ -43,7 +43,7 @@ const Pad = (() => {
 
   function pause() {
     if (top() || !now.level || now.painting || now.state === 'won' || now.state === 'lost') return;
-    snowman.pause(true); $('pause').hidden = false; $('pauseAi').textContent = now.driver === 'bot' ? 'Take the controls' : 'Let the AI play'; $('go').focus();
+    snowman.pause(true); $('pauseTitle').textContent = now.mates ? 'Your friends go on' : 'Paused'; $('pauseMenu').textContent = now.mates ? 'Leave them' : 'Menu'; $('pause').hidden = false; $('pauseAi').textContent = now.driver === 'bot' ? 'Take the controls' : 'Let the AI play'; $('go').focus();
   }
   function go() { $('pause').hidden = true; snowman.pause(false); focusGame(); }
 
@@ -67,8 +67,18 @@ const Pad = (() => {
   }
   function back(box) {
     const id = box.id;
-    if (id === 'link') $('shut').click(); else if (id === 'tree') Tree.shut(); else if (id === 'pause') go(); else if (id === 'editor') $('leave').click(); else if (id === 'end') $('home').click();
+    if (id === 'link') $('shut').click(); else if (id === 'tree') Tree.shut(); else if (id === 'recipes') Works.unpick(); else if (id === 'lobby') Net.back(); else if (id === 'pause') go(); else if (id === 'editor') $('leave').click(); else if (id === 'end') $('home').click();
     else if (id === 'trip') { const leave = box.querySelector('[data-do=leave]'); leave ? show(leave) : box.querySelector('[data-do=home]')?.click(); }
+  }
+
+  // In the factory the stick moves a frame, and the buttons build.
+  let holding = false;
+  function yard(fresh, use, t) {
+    const ways = use & (LEFT | RIGHT | UP | DOWN), way = ways & fresh || ways, one = way & -way;
+    if (fresh & bit(0)) { Works.press(); holding = true; } else if (holding && !(use & bit(0))) { holding = false; Works.let(); }
+    if (one && (fresh & one || t > again)) { again = t + (fresh & one ? 280 : 75); Works.move({ [RIGHT]: 0, [DOWN]: 1, [LEFT]: 2, [UP]: 3 }[one], holding); }
+    if (fresh & bit(1)) Works.hand ? Tree.shut() : Works.drop(); else if (fresh & bit(2)) Works.wipe(); else if (fresh & bit(3)) Works.turn(); else if (fresh & bit(4)) Works.step(-1); else if (fresh & bit(5)) Works.step(1); else if (fresh & bit(START)) Tree.tab('web');
+    return true;
   }
 
   function step(t) {
@@ -89,6 +99,7 @@ const Pad = (() => {
     if (!window.snowman) return;
     const now_ = fresh & ~stale;
     if (!box) { if (now_ & bit(START)) pause(); return; }
+    if (Tree.yard && box.id === 'tree' && yard(now_, use, t)) return;
     const ways = use & (LEFT | RIGHT | UP | DOWN), way = ways & now_ || ways, one = way & -way;
     if (one && (now_ & one || t > again)) { again = t + (now_ & one ? 400 : 130); move(box, one); }
     if (t - since < 350) return; // a last jump should not press what just came up
@@ -97,12 +108,12 @@ const Pad = (() => {
     else if (now_ & bit(1)) back(box);
   }
 
-  $('go').onclick = go; $('pauseAi').onclick = () => { go(); $('ai').click(); }; $('pauseMenu').onclick = () => $('menuBtn').click();
+  $('go').onclick = go; $('pauseAi').onclick = () => { go(); $('ai').click(); }; $('pauseMenu').onclick = () => { $('pause').hidden = true; Net.road ? home() : $('menuBtn').click(); };
   addEventListener('gamepaddisconnected', () => { if (on) pause(); });
   for (const type of ['keydown', 'pointerdown']) addEventListener(type, e => { if (e.isTrusted) mode(false); }, true);
   requestAnimationFrame(step);
   return {
-    go: (box, way) => move(box, { left: LEFT, right: RIGHT, up: UP, down: DOWN }[way]),
+    pause, go: (box, way) => move(box, { left: LEFT, right: RIGHT, up: UP, down: DOWN }[way]),
     get on() { return on; }, get words() { return words; }, name, tell,
     rumble(ms, strong) { if (on) used?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: strong / 2 })?.catch?.(() => {}); },
   };
