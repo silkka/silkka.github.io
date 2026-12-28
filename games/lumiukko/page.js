@@ -6,8 +6,8 @@ let now = {}, menu = true, chosen = 0, asBot = false, hintFor = '', hintUntil = 
 // A level somebody made: { name, author, season, rows, best, by }. `from` is where he goes back to: 'link' or 'editor'.
 let own = null, from = '';
 
-$('snow').innerHTML = '<i></i>'.repeat(10); $('lives').innerHTML = '<i></i>'.repeat(3);
-$('levels').innerHTML = LEVELS.map((n, i) => `<button data-level="${i}" aria-pressed="${!i}">${n}</button>`).join('');
+const CARROT = document.querySelector('.purse svg').outerHTML, HELP = [['parcel', 'Parcel', 'Snow and sand'], ['volley', 'Snowball strike', 'Seven giants ahead of you'], ['copter', 'Helicopter', 'Ten seconds of cover'], ['storm', 'Snowstorm', 'Everybody in sight']];
+$('streak').innerHTML = HELP.map(([id, name]) => `<span title="${name}"><img src="sprites/${id}.png" alt="${name}"><b></b></span>`).join('');
 
 // The game waits until this returns, so nothing in here may call snowman: that would never end. Use setTimeout.
 window.onSnowman = s => {
@@ -15,34 +15,61 @@ window.onSnowman = s => {
   document.body.dataset.season = s.season;
   document.body.dataset.state = s.painting ? 'painting' : menu ? 'menu' : 'play';
   if (menu && !s.painting) { $('load').hidden = true; $('choose').hidden = false; }
-  $('hud').hidden = menu || editing(); $('pad').hidden = menu || editing() || !matchMedia('(pointer: coarse)').matches || s.state === 'won' || s.state === 'lost' && !s.rescue;
+  const off = idle();
+  $('hud').hidden = $('streak').hidden = off; $('pad').hidden = off || !matchMedia('(pointer: coarse)').matches || s.state === 'won' || s.state === 'lost' && !s.rescue;
   $('where').textContent = s.level;
+  fill($('snow'), s.full); fill($('lives'), Math.max(3, s.lives)); $('snow').setAttribute('aria-valuemax', s.full);
   [...$('snow').children].forEach((x, i) => x.classList.toggle('on', i < s.snow));
   $('snow').classList.toggle('low', s.snow <= 3); $('snow').setAttribute('aria-valuenow', s.snow);
   [...$('lives').children].forEach((x, i) => x.classList.toggle('gone', i >= s.lives)); $('lives').setAttribute('aria-label', `${s.lives} lives left`);
   $('carrots').textContent = `${s.carrots}/${s.of}`;
-  $('clock').textContent = time(s.seconds);
+  // The clock wears the medal that this time would still get, and says until when.
+  const m = s.state === 'won' ? s.medal : s.medals.findLastIndex(x => x && s.time <= x) + 1;
+  $('time').textContent = clock(s.time); $('worth').className = `medal m${m}`; $('worth').hidden = !s.medals[0]; $('until').textContent = m && s.state !== 'won' ? clock(s.medals[m - 1]) : '';
+  $('clock').classList.toggle('soon', m > 0 && s.state === 'playing' && s.medals[m - 1] - s.time < 5);
+  streak(s, was, off);
   $('sand').style.setProperty('--left', s.sand); $('sand').setAttribute('aria-valuenow', Math.round(s.sand * 100)); $('sand').classList.toggle('back', s.back);
   if (s.driver !== 'human' && !menu) byBot = true;
   $('ai').setAttribute('aria-pressed', s.driver === 'bot'); $('ai').textContent = s.driver === 'bot' ? 'The AI plays' : 'Let the AI play';
   $('soundBtn').setAttribute('aria-pressed', s.sound);
   if (hintFor !== s.level + s.number && !s.painting) { hintFor = s.level + s.number; hintUntil = performance.now() + 9000; setTimeout(say, 9100); }
   say();
-  const won = s.state === 'won' && !menu && !editing();
+  const won = s.state === 'won' && !off;
   if (won && was.state !== 'won') setTimeout(finish, 1300);
   const lost = s.state === 'lost', over = lost && !s.rescue; // he may still turn back time
   if (over && (was.state !== 'lost' || was.rescue)) setTimeout(menu ? again : grilled, was.rescue ? 500 : 1700);
   if (!won && !lost) $('end').hidden = true;
   $('ai').hidden = lost;
 };
+const idle = () => menu || editing() || !$('trip').hidden;
+const fill = (box, n) => { while (box.children.length < n) box.append(document.createElement('i')); while (box.children.length > n) box.lastChild.remove(); };
+// What a killstreak has earned, and how far it is to the next help.
+function streak(s, was, off) {
+  const round = s.streak ? (s.streak - 1) % 10 + 1 : 0, has = i => s.earned >> i & 1;
+  [...$('streak').children].forEach((x, i) => {
+    x.className = [has(i) && 'has', s.ready === i && 'ready', s.active >> i & 1 && 'active'].filter(Boolean).join(' ');
+    x.style.setProperty('--done', has(i) ? 1 : Math.min(1, round / s.prices[i])); x.lastChild.textContent = has(i) ? (s.ready === i ? 'G' : '✓') : s.prices[i];
+  });
+  const call = document.querySelector('[data-hold=call]'); call.classList.toggle('none', s.ready < 0); call.firstChild.src = `sprites/${HELP[Math.max(0, s.ready)][0]}.png`;
+  if (off || s.back || was.back || !('earned' in was) || was.level !== s.level) return;
+  const fresh = s.earned & ~was.earned;
+  if (fresh) { const i = 31 - Math.clz32(fresh); shout(`${s.streak} in a row!`, `${HELP[i][1]} ready`, HELP[i][0]); }
+  else if (s.active & ~was.active) { const i = 31 - Math.clz32(s.active & ~was.active); shout(HELP[i][1] + '!', HELP[i][2], HELP[i][0]); }
+  else if (was.streak >= s.prices[0] && !s.streak && s.state === 'playing') shout('Streak lost', `${was.streak} in a row`, '');
+}
+function shout(big, small, pic) {
+  const b = $('shout'); b.hidden = false; b.innerHTML = `${pic ? `<img src="sprites/${pic}.png" alt="">` : ''}<div><b>${big}</b><span>${small}</span></div>`;
+  b.style.animation = 'none'; b.offsetWidth; b.style.animation = ''; clearTimeout(shout.t); shout.t = setTimeout(() => { b.hidden = true; }, 2100);
+}
 function say() {
-  const s = now, touch = matchMedia('(pointer: coarse)').matches, words = menu || editing() || s.painting || s.back || s.state === 'won' ? ''
+  const s = now, touch = matchMedia('(pointer: coarse)').matches, words = idle() || s.painting || s.back || s.state === 'won' ? ''
     : s.rescue ? `Melted! ${touch ? 'Hold the hourglass' : 'Hold R'} to turn back time${s.state === 'lost' ? ', or you will be grilled!' : '.'}` : s.state === 'lost' ? '' : s.driver === 'agent' ? 'Someone else’s AI has the controls. Time stands still while it thinks. Press a key to take over.'
     : s.tip ? TIPS[s.tip][touch ? 1 : 0] : performance.now() < hintUntil ? s.hint : s.state === 'melted' ? `Melted! Back to the last lantern. ${s.lives === 1 ? 'This is your last try.' : `${s.lives} tries left.`}` : s.sun === 'staring' ? 'The sun is staring! Into the shade!' : s.sun === 'waking' ? 'The sun is waking up…' : '';
   $('say').hidden = !words; $('say').textContent = words || '';
 }
 // Moves nobody has told him about yet, for keys and for fingers.
 const TIPS = {
+  call: ['Your killstreak has earned help. Press G to call it in.', 'Your killstreak has earned help. Press its picture to call it in.'],
   wall: ['Jump at the wall and keep holding towards it: he runs up. Press Space on the wall to kick off.', 'Jump at the wall and keep holding towards it: he runs up. Press ▲ on the wall to kick off.'],
   panel: ['Jump up in front of the boards and keep holding the arrow: he runs along them. Press Space to jump off.', 'Jump up in front of the boards and keep holding the arrow: he runs along them. Press ▲ to jump off.'],
   gun: ['Hold F to lock the smart pistol on to them. Let go to fire.', 'Hold the pistol to lock on to them. Let go to fire.'],
@@ -54,19 +81,29 @@ const TIPS = {
 // The AI behind the title just starts over.
 function again() { if (now.state !== 'lost' || !menu || editing()) return; own ? snowman.startLevel(Editor.text(own)) : snowman.start(chosen); snowman.drive('bot'); }
 function grilled() {
-  if (now.state !== 'lost' || now.rescue || menu || editing()) return;
+  if (now.state !== 'lost' || now.rescue || idle()) return;
+  const run = now.trip && Trip.over();
   $('end').classList.add('lost'); $('endTitle').textContent = 'Hävisit, joten sinut grillataan';
   $('endText').textContent = now.driver === 'human' ? 'You lost, so now you are being grilled.' : 'The AI lost, so now it is being grilled.';
-  $('next').hidden = $('dare').hidden = true; $('back').hidden = from !== 'editor'; $('again').textContent = 'Try again'; $('again').classList.add('main');
+  if (run) $('endText').textContent += ` ${run.trail.length} of 8 roads done, ${clock(run.ticks / 60)} on the way, and ${run.streak} foes in a row at best.`;
+  $('next').hidden = $('dare').hidden = true; $('back').hidden = from !== 'editor'; $('again').textContent = run ? 'Another year' : 'Try again'; $('again').classList.add('main');
   $('end').hidden = false; $('again').focus();
 }
 function finish() {
-  if (now.state !== 'won' || menu) return;
+  if (now.state !== 'won' || idle()) return;
+  if (now.trip) return Trip.home();
   $('end').classList.remove('lost'); $('again').textContent = 'Again'; $('again').classList.remove('main');
   const last = now.number === LEVELS.length - 1, who = now.driver === 'human' ? 'You' : 'The AI';
   $('endTitle').textContent = last ? 'The sun has set' : `${now.level} is behind you`;
-  $('endText').textContent = `${who} got home in ${$('clock').textContent} with ${now.carrots} of ${now.of} carrots${now.melts ? ` and melted ${now.melts === 1 ? 'once' : now.melts + ' times'}` : ' and never melted'}.${last ? ' The snowman made it through the summer.' : ''}`;
+  $('endText').textContent = `${who} got home in ${clock(now.time)} with ${now.carrots} of ${now.of} carrots${now.melts ? ` and melted ${now.melts === 1 ? 'once' : now.melts + ' times'}` : ' and never melted'}.${last ? ' The snowman made it through the summer.' : ''}`;
   $('next').hidden = last || !!own; $('dare').hidden = $('back').hidden = true;
+  $('endMedal').className = `medal big m${now.medal}`; $('endMedal').hidden = !!own;
+  if (!own) {
+    const key = 'best-' + now.number, best = +store.get(key) || 0, mine = now.driver === 'human' && !byBot;
+    const goal = now.medals[now.medal]; // the next one up
+    $('endText').textContent += now.medal === 3 ? ' That is gold!' : ` ${['', 'Bronze', 'Silver'][now.medal]}${now.medal ? ' for that, and' : ' For'} ${['bronze', 'silver', 'gold'][now.medal]} ${now.medal ? 'takes' : 'you need'} ${clock(goal)}.`;
+    if (mine && (!best || now.time < best)) { store.set(key, now.time); store.set(key + '-medal', now.medal); $('endText').textContent += best ? ` New best time, ${clock(best - now.time)} faster!` : ''; } else if (best) $('endText').textContent += ` Your best is ${clock(best)}.`;
+  }
   if (own) {
     // Only a run by hand from start to finish counts as a time to beat.
     const mine = now.driver === 'human' && !byBot, better = mine && (!own.best || now.seconds < own.best);
@@ -77,37 +114,40 @@ function finish() {
   }
   $('end').hidden = false; [...$('end').querySelectorAll('button')].find(b => !b.hidden).focus();
 }
-const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, editing = () => document.body.classList.contains('editing');
+const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, clock = s => { const t = Math.floor(s * 10 + 0.001); return `${Math.floor(t / 600)}:${String(Math.floor(t / 10) % 60).padStart(2, '0')}.${t % 10}`; }, editing = () => document.body.classList.contains('editing');
 let byBot = false; // whether the AI has had the controls at any time in this run
 
 function begin(level) {
-  menu = false; snowman.calm(false); $('title').hidden = true; $('end').hidden = true; hintFor = ''; byBot = false; chosen = level;
+  menu = false; Trip.shut(); snowman.calm(false); $('title').hidden = true; $('end').hidden = true; hintFor = ''; byBot = false; chosen = level;
   if (own) { const r = snowman.startLevel(Editor.text(own)); if (r?.error) return home(r.error); } else snowman.start(level);
   snowman.drive(asBot ? 'bot' : 'human'); focusGame();
 }
 const focusGame = () => { document.activeElement?.blur(); document.querySelector('body > canvas')?.focus(); };
 function home() {
-  menu = true; snowman.pause(true); snowman.calm(true); $('title').hidden = false; $('end').hidden = true;
+  menu = true; Trip.shut(); snowman.trip('drop'); snowman.pause(true); snowman.calm(true); $('title').hidden = false; $('end').hidden = true;
   if (from === 'editor') { own = null; from = ''; }
-  again(); gift(); onSnowman(now);
+  own ? snowman.startLevel(Editor.text(own)) : snowman.start(chosen); snowman.drive('bot'); gift(); onSnowman(now);
 }
 // What the title says when somebody sent a level.
 function gift() {
-  $('gift').hidden = !own; $('pitch').hidden = $('levels').hidden = !!own; $('whole').hidden = !own;
+  const run = !own && Trip.kept();
+  $('gift').hidden = !own; $('pitch').hidden = $('single').hidden = !!own; $('whole').hidden = !own;
+  $('play').textContent = own ? 'Play' : run ? `Go on: road ${run.trail.length + 1} of 8` : 'Set out'; $('fresh').hidden = !run;
+  $('levels').innerHTML = LEVELS.map((n, i) => { const best = +store.get('best-' + i) || 0; return `<button data-level="${i}">${best ? `<i class="medal m${+store.get(`best-${i}-medal`) || 0}"></i>` : ''}<span>${n}${best ? `<small>${clock(best)}</small>` : ''}</span></button>`; }).join('');
   if (!own) return;
   $('giftName').textContent = own.name || 'A level for you';
   $('giftText').textContent = `${own.author ? `${own.author} built this for you. ` : ''}${own.best ? `${own.by || 'Somebody'} got home in ${time(own.best)}. Can you beat that?` : 'Nobody has got home yet. Be the first!'}`;
 }
-function pick(i) { chosen = i; document.querySelectorAll('[data-level]').forEach((b, k) => b.setAttribute('aria-pressed', k === i)); }
 
-$('levels').onclick = e => { const b = e.target.closest('[data-level]'); if (!b || +b.dataset.level === chosen) return; pick(+b.dataset.level); snowman.start(chosen); snowman.drive('bot'); };
-$('play').onclick = () => { asBot = false; begin(chosen); };
-$('watch').onclick = () => { asBot = true; begin(chosen); };
+$('levels').onclick = e => { const b = e.target.closest('[data-level]'); if (b) { asBot = false; begin(+b.dataset.level); } };
+$('play').onclick = () => { asBot = false; own ? begin(chosen) : Trip.kept() ? Trip.resume() : Trip.start(); };
+$('fresh').onclick = () => Trip.start();
+$('watch').onclick = () => { asBot = true; own ? begin(chosen) : Trip.start(true); };
 $('ai').onclick = () => { asBot = now.driver !== 'bot'; snowman.drive(asBot ? 'bot' : 'human'); focusGame(); };
 $('soundBtn').onclick = () => { store.set('sound', now.sound ? 'off' : 'on'); snowman.sound(!now.sound); focusGame(); };
 $('menuBtn').onclick = () => from === 'editor' ? Editor.open() : home(); $('home').onclick = home;
-$('next').onclick = () => { pick(now.number + 1); begin(chosen); };
-$('again').onclick = () => begin(chosen);
+$('next').onclick = () => begin(now.number + 1);
+$('again').onclick = () => now.trip ? Trip.start(Trip.demo) : begin(chosen);
 $('dare').onclick = () => Editor.share(own);
 $('back').onclick = () => Editor.open();
 $('whole').onclick = () => { own = null; from = ''; history.replaceState(null, '', location.pathname); gift(); snowman.start(chosen); snowman.drive('bot'); };
@@ -128,7 +168,7 @@ addEventListener('pointermove', e => { if (!held.has(e.pointerId)) return; const
     while (!window.snowman) await new Promise(ok => setTimeout(ok, 20));
     // Behind the title, the AI is already playing.
     if (store.get('sound') === 'off') snowman.sound(false);
-    snowman.calm(true); snowman.drive('bot');
+    snowman.calm(true); snowman.drive('bot'); gift();
     await Editor.receive();
   } catch (e) { $('load').textContent = 'The game could not start: ' + e.message; throw e; }
 })();

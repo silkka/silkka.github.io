@@ -17,18 +17,20 @@
   <span class="lives" id="lives" role="img"></span>
   <span class="purse"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M66 34C60 14 66 6 74 2c0 10 2 12 4 14 4-6 10-8 18-6-2 8-6 12-10 14 6 2 8 6 8 12-8 2-18 2-28-2z" fill="#4fbf6b"/><path d="M42 26C56 16 84 40 74 58 62 76 26 94 4 96 6 74 24 38 42 26z" fill="#ff8a1f"/><path d="M76 44c2 5 1 10-2 14C62 76 26 94 4 96c28-14 58-28 72-52z" fill="#d9620c"/></svg><span id="carrots"></span></span>
   <span class="sand" id="sand" role="meter" aria-label="Sand to turn back time" aria-valuemin="0" aria-valuemax="100" title="R"><img src="sprites/hourglass.png" alt=""><i></i></span>
-  <span id="clock"></span>
+  <span id="clock" title="The time. The medal is what you still get for it, until the smaller time"><i id="worth" class="medal"></i><b id="time"></b><small id="until"></small></span>
   <span class="gap"></span>
   <button id="ai" aria-pressed="false" title="P">Let the AI play</button>
   <button id="soundBtn" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16 8.500q3 3.500 0 7M18.500 6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
   <button id="menuBtn">Menu</button>
 </header>
+<div id="streak" hidden aria-label="Killstreak"></div>
 <p id="say" role="status" hidden></p>
+<div id="shout" role="status" hidden></div>
 
 <div id="pad" hidden>
   <button data-hold="left" aria-label="Left">◀</button><button data-hold="right" aria-label="Right">▶</button>
   <span class="gap"></span>
-  <div class="moves"><button data-hold="rewind" aria-label="Turn back time, hold"><img loading="lazy" src="sprites/hourglass.png" alt=""></button><button data-hold="gun" aria-label="Smart pistol, hold to aim and let go to fire"><img loading="lazy" src="sprites/pistol.png" alt=""></button><button data-hold="board" aria-label="Skateboard"><img loading="lazy" src="sprites/board.png" alt=""></button><button data-hold="throw" aria-label="Throw a snowball"><img loading="lazy" src="sprites/snowball.png" alt=""></button><button data-hold="saber" aria-label="Lightsaber"><i class="saber"></i></button><button data-hold="hook" aria-label="Grappling hook, hold"><img loading="lazy" src="sprites/claw.png" alt=""></button><button data-hold="down" aria-label="Down">▼</button><button data-hold="jump" aria-label="Jump">▲</button></div>
+  <div class="moves"><button data-hold="rewind" aria-label="Turn back time, hold"><img loading="lazy" src="sprites/hourglass.png" alt=""></button><button data-hold="gun" aria-label="Smart pistol, hold to aim and let go to fire"><img loading="lazy" src="sprites/pistol.png" alt=""></button><button data-hold="board" aria-label="Skateboard"><img loading="lazy" src="sprites/board.png" alt=""></button><button data-hold="throw" aria-label="Throw a snowball"><img loading="lazy" src="sprites/snowball.png" alt=""></button><button data-hold="saber" aria-label="Lightsaber"><i class="saber"></i></button><button data-hold="hook" aria-label="Grappling hook, hold"><img loading="lazy" src="sprites/claw.png" alt=""></button><button data-hold="call" aria-label="Call for the help your killstreak has earned"><img src="sprites/parcel.png" alt=""></button><button data-hold="down" aria-label="Down">▼</button><button data-hold="jump" aria-label="Jump">▲</button></div>
 </div>
 
 <main class="screen" id="title">
@@ -36,16 +38,17 @@
   <p id="load">Rolling the snow…</p>
   <div class="panel" id="choose" hidden>
     <div id="gift" hidden><h2 id="giftName"></h2><p id="giftText"></p></div>
-    <p id="pitch">Winter is far away for a snowman. Run through the whole year, and mind the midsummer sun.</p>
-    <div class="row" id="levels"></div>
-    <div class="row"><button class="main" id="play">Play</button><button id="watch">Watch the AI</button><button id="build">Build a level</button><button id="whole" hidden>The whole game</button></div>
-    <p class="small"><kbd>←</kbd> <kbd>→</kbd> walk <kbd>Space</kbd> jump, or kick off a wall <kbd>F</kbd> hold to aim the smart pistol, let go to fire <kbd>R</kbd> hold to turn back time <kbd>X</kbd> snowball <kbd>C</kbd> lightsaber <kbd>V</kbd> hold to hook a ring <kbd>B</kbd> skateboard <kbd>↓</kbd> drop, or longer rope <kbd>P</kbd> AI <kbd>Esc</kbd> menu</p>
+    <p id="pitch">Winter is far away for a snowman. Choose your road through the year, eight of them until midsummer, and be quick about it. The maps are new every time.</p>
+    <div class="row"><button class="main" id="play">Set out</button><button id="fresh" hidden>Start over</button><button id="watch">Watch the AI</button><button id="build">Build a level</button><button id="whole" hidden>The whole game</button></div>
+    <div id="single"><h3>Or one level, against the clock</h3><div class="row" id="levels"></div></div>
+    <p class="small"><kbd>←</kbd> <kbd>→</kbd> walk <kbd>Space</kbd> jump, or kick off a wall <kbd>F</kbd> hold to aim the smart pistol, let go to fire <kbd>G</kbd> call the help of a killstreak <kbd>R</kbd> hold to turn back time <kbd>X</kbd> snowball <kbd>C</kbd> lightsaber <kbd>V</kbd> hold to hook a ring <kbd>B</kbd> skateboard <kbd>↓</kbd> drop, or longer rope <kbd>P</kbd> AI <kbd>Esc</kbd> menu</p>
   </div>
 </main>
 
 <section class="screen" id="end" hidden>
-  <div class="panel"><h2 id="endTitle"></h2><p id="endText"></p><div class="row"><button class="main" id="next">Next</button><button id="dare" class="main">Share your time</button><button id="again">Again</button><button id="back">Back to building</button><button id="home">Menu</button></div></div>
+  <div class="panel"><i id="endMedal" class="medal big" hidden></i><h2 id="endTitle"></h2><p id="endText"></p><div class="row"><button class="main" id="next">Next</button><button id="dare" class="main">Share your time</button><button id="again">Again</button><button id="back">Back to building</button><button id="home">Menu</button></div></div>
 </section>
+<section class="screen" id="trip" aria-label="The road through the year" hidden></section>
 <div id="editor" hidden>
   <div class="bar top">
     <select id="shelf" aria-label="Your levels"></select>
@@ -66,5 +69,6 @@
 <script src="wasm_exec.js"></script>
 <script src="page.js"></script>
 <script src="editor.js"></script>
+<script src="trip.js"></script>
 </body>
 </html>
