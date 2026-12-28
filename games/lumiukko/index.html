@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lumiukon loikka</title>
+<meta name="description" content="A platformer about a snowman who has to run through the whole year. Play it yourself, or let an AI play it.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='68' r='30' fill='%23eef5fc'/><circle cx='50' cy='26' r='22' fill='%23fff'/><path d='M60 22l34 10-34 5z' fill='%23ff8420'/><rect x='52' y='12' width='7' height='14' rx='3.500' fill='%2314202e'/></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Nunito:wght@600;800;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-season="autumn" data-state="loading">
+<!-- Ebitengine puts its canvas here. Everything else is this page, on top of it. -->
+<header id="hud" hidden>
+  <b id="where"></b>
+  <span class="snow" id="snow" role="meter" aria-label="Snow" aria-valuemin="0" aria-valuemax="10"></span>
+  <span class="purse"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M66 34C60 14 66 6 74 2c0 10 2 12 4 14 4-6 10-8 18-6-2 8-6 12-10 14 6 2 8 6 8 12-8 2-18 2-28-2z" fill="#4fbf6b"/><path d="M42 26C56 16 84 40 74 58 62 76 26 94 4 96 6 74 24 38 42 26z" fill="#ff8a1f"/><path d="M76 44c2 5 1 10-2 14C62 76 26 94 4 96c28-14 58-28 72-52z" fill="#d9620c"/></svg><span id="carrots"></span></span>
+  <span id="clock"></span>
+  <span class="gap"></span>
+  <button id="ai" aria-pressed="false" title="P">Let the AI play</button>
+  <button id="soundBtn" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16 8.500q3 3.500 0 7M18.500 6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button id="menuBtn">Menu</button>
+</header>
+<p id="say" role="status" hidden></p>
+
+<div id="pad" hidden>
+  <button data-hold="left" aria-label="Left">◀</button><button data-hold="right" aria-label="Right">▶</button>
+  <span class="gap"></span>
+  <button data-hold="throw" aria-label="Throw">●</button><button data-hold="jump" aria-label="Jump">▲</button>
+</div>
+
+<main class="screen" id="title">
+  <h1><span>Lumiukon</span> <span>loikka</span></h1>
+  <p id="load">Rolling the snow…</p>
+  <div class="panel" id="choose" hidden>
+    <div id="gift" hidden><h2 id="giftName"></h2><p id="giftText"></p></div>
+    <p id="pitch">Winter is far away for a snowman. Run through the whole year, and mind the midsummer sun.</p>
+    <div class="row" id="levels"></div>
+    <div class="row"><button class="main" id="play">Play</button><button id="watch">Watch the AI</button><button id="build">Build a level</button><button id="whole" hidden>The whole game</button></div>
+    <p class="small"><kbd>←</kbd> <kbd>→</kbd> walk <kbd>Space</kbd> jump <kbd>X</kbd> throw a snowball <kbd>↓</kbd> drop through planks <kbd>P</kbd> AI <kbd>Esc</kbd> menu</p>
+  </div>
+</main>
+
+<section class="screen" id="end" hidden>
+  <div class="panel"><h2 id="endTitle"></h2><p id="endText"></p><div class="row"><button class="main" id="next">Next</button><button id="dare" class="main">Share your time</button><button id="again">Again</button><button id="back">Back to building</button><button id="home">Menu</button></div></div>
+</section>
+<div id="editor" hidden>
+  <div class="bar top">
+    <select id="shelf" aria-label="Your levels"></select>
+    <input id="name" maxlength="40" placeholder="Name of the level" aria-label="Name of the level" autocomplete="off">
+    <input id="author" maxlength="24" placeholder="Your name" aria-label="Your name" autocomplete="off">
+    <select id="season" aria-label="Season"><option value="autumn">Autumn</option><option value="winter">Winter</option><option value="spring">Spring</option><option value="summer">Midsummer</option></select>
+    <span class="gap"></span>
+    <button id="undo" aria-label="Undo" title="Ctrl Z">↶</button><button id="redo" aria-label="Redo" title="Ctrl Shift Z">↷</button>
+    <button id="try" class="main">Try it</button><button id="check">Ask the AI</button><button id="share">Share</button><button id="leave">Menu</button>
+  </div>
+  <canvas id="grid" tabindex="0" aria-label="The level. Draw with the pointer."></canvas>
+  <button class="pan" id="panL" aria-label="Go left">◀</button><button class="pan" id="panR" aria-label="Go right">▶</button>
+  <p id="news" role="status" hidden></p>
+  <div class="bar bottom" id="tools" role="toolbar" aria-label="What to draw"></div>
+</div>
+<dialog id="link"><h2>Share your level</h2><p id="linkText"></p><input id="sign" maxlength="24" placeholder="Your name, so they know who to beat" aria-label="Your name" autocomplete="off"><input id="url" readonly aria-label="Link"><div class="row"><button class="main" id="copy">Copy the link</button><button id="shut">Close</button></div></dialog>
+<div id="curtain" aria-hidden="true"></div>
+<script src="wasm_exec.js"></script>
+<script src="page.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

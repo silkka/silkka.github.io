@@ -1,5 +1,18 @@
 [
   {
+    "title": "Lumiukon loikka",
+    "description": "A platformer about a snowman who has to run through the whole year. Play it yourself, let the AI play it, or build a level and send it to a friend as a link.",
+    "topic": "Games",
+    "date": "Dec 28, 2026",
+    "image_url": "/images/lumiukonLoikka.png",
+    "external_links": [
+      "/games/lumiukko/"
+    ],
+    "slug": "lumiukon-loikka",
+    "category": "games",
+    "content": ""
+  },
+  {
     "title": "Dungeon Card Game",
     "description": "A solo card game where the deck is the dungeon. Fight through eight dungeons to the dragon, and build your deck on the way. Based on Scoundrel.",
     "topic": "Games",
