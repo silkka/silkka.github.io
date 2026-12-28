@@ -2,41 +2,41 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Dungeon card game</title>
-<meta name="claude:search" content="A playable single-player card game prototype where the deck is a dungeon. You clear rooms of four cards by fighting monsters, springing traps, equipping weapons, drinking potions and casting spells, then spend gold in a shop and choose the next dungeon by its risk. Plum stone walls, torches and illustrated bone-coloured cards that tilt and fly. A roguelike deck builder based on the solo card game Scoundrel.">
+<title>Kesän kestävä lumiukko</title>
+<meta name="claude:search" content="Kesän kestävä lumiukko: a playable single-player card game about a snowman who has to outlast the summer. You clear days of four cards by fighting cacti, chilis and volcanoes, surviving saunas and campfires, eating ice cream and calling avalanches, then spend carrots in a shop and choose the next road by its risk, from autumn through winter and spring to the midsummer sun. A roguelike deck builder based on the solo card game Scoundrel.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Grenze+Gotisch:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Nunito:wght@600;800;900&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- One landscape for the whole year. The style sheet colours it by season and moves the sun. -->
 <svg class="bg" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   <defs>
-    <pattern id="brick" width="120" height="80" patternUnits="userSpaceOnUse">
-      <rect width="120" height="80" fill="#4d2344"/>
-      <path d="M0 0H120M0 40H120M30 0V40M90 40V80" stroke="#3b1935" stroke-width="5"/>
-      <path d="M34 6H112M-26 46H84M94 46H140" stroke="#5e2f53" stroke-width="3"/>
-      <rect x="33" y="44" width="54" height="34" fill="#532748"/>
-    </pattern>
-    <radialGradient id="glow"><stop offset="0" stop-color="#ff8f5a" stop-opacity=".6"/><stop offset="1" stop-color="#ff8f5a" stop-opacity="0"/></radialGradient>
-    <linearGradient id="deep" x2="0" y2="1"><stop offset="0" stop-color="#1f0c1d"/><stop offset="1" stop-color="#3a1833"/></linearGradient>
+    <linearGradient id="sky" x2="0" y2="1"><stop class="sky1" offset="0"/><stop class="sky2" offset="1"/></linearGradient>
+    <radialGradient id="glow"><stop class="shine0" offset="0"/><stop class="shine1" offset="1"/></radialGradient>
+    <g id="spruce"><path d="M-6 0h12v22H-6z" fill="#4a3428"/><path class="needles" d="M0-150L30-92H16L42-44H24L54 4H-54L-24-44H-42L-16-92H-30z"/><path class="snowy" d="M0-150L30-92q-14-10-22 0-10-10-20 2-8-8-18-2zM16-92L42-44q-16-10-26 0-14-12-26 0-14-10-32 0L-16-92q18 12 32 0z" fill="#fff"/></g>
+    <g id="birch"><path d="M-13 330L-7-40H7l8 370z" fill="#f4efe6"/><path d="M2-40h5l8 370H4z" fill="#d6cdc0"/><path d="M-9 40l12 4M-10 96l9-3M-2 150l12 4M-11 210l14 4M-4 262l14-4M-7-4l8 3" stroke="#2b2a30" stroke-width="6" stroke-linecap="round"/><path d="M0 30L-62-50M2 0L58-78M0 74L70 8" stroke="#e6dfd3" stroke-width="7" stroke-linecap="round" fill="none"/><g class="leaves"><circle cx="-62" cy="-62" r="54"/><circle cx="56" cy="-92" r="60"/><circle cx="-6" cy="-128" r="70"/><circle cx="80" cy="0" r="42"/><circle class="leaves2" cx="-22" cy="-92" r="46"/><circle class="leaves2" cx="66" cy="-50" r="38"/></g><g class="snowy" stroke="#fff" stroke-width="7" stroke-linecap="round"><path d="M-62-56L-30-14M58-84L30-44M70 2L40 30"/></g></g>
   </defs>
-  <rect width="1200" height="800" fill="url(#brick)"/>
-  <path d="M250 700V330C250 120 420 40 600 40s350 80 350 290V700z" fill="#6d3a60"/>
-  <path d="M250 700V330C250 120 420 40 600 40v26C440 66 284 140 284 330V700z" fill="#844a73"/>
-  <path d="M290 700V335C290 150 440 82 600 82s310 68 310 253V700z" fill="url(#deep)"/>
-  <path d="M600 40v42M430 74l22 38M770 74l-22 38M306 176l34 24M894 176l-34 24M250 330h40M910 330h40M250 450h40M910 450h40M250 570h40M910 570h40" stroke="#4d2344" stroke-width="6"/>
-  <path d="M0 700H1200V800H0z" fill="#33152d"/>
-  <path d="M0 700H1200M150 700L60 800M400 700L350 800M600 700V800M800 700L850 800M1050 700L1140 800M0 745H1200" stroke="#4d2344" stroke-width="5"/>
-  <g id="torch"><circle cx="150" cy="270" r="240" fill="url(#glow)"/>
-    <path d="M136 300h28l-7 120h-14z" fill="#2a1026"/><path d="M128 292h44l-6 22h-32z" fill="#a05a3c"/>
-    <path class="flame" d="M150 190c34 40 30 62 24 82q-8 22-24 22t-24-22c-6-24 12-34 24-82z" fill="#ff6a45"/>
-    <path class="flame b" d="M150 232c16 22 16 34 12 46q-4 12-12 12t-12-12c-4-14 6-20 12-46z" fill="#ffd59a"/></g>
-  <use href="#torch" x="900"/>
+  <rect width="1200" height="800" fill="url(#sky)"/>
+  <g class="stars" fill="#fff"><circle cx="90" cy="90" r="2.500"/><circle cx="240" cy="170" r="2"/><circle cx="340" cy="60" r="3"/><circle cx="480" cy="140" r="2"/><circle cx="610" cy="50" r="2.500"/><circle cx="730" cy="170" r="2"/><circle cx="860" cy="80" r="3"/><circle cx="990" cy="190" r="2"/><circle cx="1110" cy="70" r="2.500"/></g>
+  <g class="aurora" fill="none" stroke-linecap="round"><path d="M-40 250C180 110 330 300 560 190S940 90 1240 230" stroke="#5df2b2" stroke-width="58" opacity=".28"/><path d="M-40 190C200 80 360 240 600 140S980 50 1240 160" stroke="#8d8bff" stroke-width="40" opacity=".28"/></g>
+  <g class="sun"><circle r="260" fill="url(#glow)"/><circle class="disc" r="74"/></g>
+  <path class="far" d="M0 470C120 400 220 440 330 410S560 350 690 400s230 10 320-10 140 20 190 40v170H0z"/>
+  <path class="near" d="M0 500c160-40 330-20 520-24s440-20 680 14v110H0z"/>
+  <use href="#spruce" x="70" y="508"/><use href="#spruce" transform="translate(150 516) scale(.75)"/><use href="#spruce" transform="translate(236 510) scale(.9)"/><use href="#spruce" transform="translate(960 508) scale(.95)"/><use href="#spruce" transform="translate(1050 516) scale(.7)"/><use href="#spruce" transform="translate(1130 506) scale(1.050)"/>
+  <g><path d="M320 470h104v56H320z" fill="#b5352a"/><path d="M372 470h52v56h-52z" fill="#8f251d"/><path d="M308 474l64-48 64 48z" fill="#4b3a3a"/><path class="snowy" d="M302 476l70-54 70 54q-18-8-30 0-14-10-26 0-14-10-28 0-14-8-26 0-14-8-30 0z" fill="#fff"/><path d="M336 488h22v18h-22z" fill="#ffd96b"/><path d="M386 484h20v42h-20z" fill="#fff"/></g>
+  <path class="lake" d="M0 530c200-14 400-10 600-6s420-10 600 4v150H0z"/>
+  <path class="ripples" d="M430 556h120M610 580h170M300 596h90M820 556h100M500 616h140" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  <path class="ground" d="M0 640c140-34 330 10 520 4s420-44 680-2v158H0z"/>
+  <path class="ground2" d="M0 716c260-30 500 16 740 2s340-22 460-6v88H0z"/>
+  <g class="patches" fill="#fff"><path d="M40 690c30-22 130-20 150 0 10 14-160 18-150 0zM890 684c40-20 190-18 200 4 0 16-210 14-200-4zM430 756c50-22 230-16 240 4 0 18-250 14-240-4z"/></g>
+  <use href="#birch" x="96" y="380"/><use href="#birch" transform="translate(1114 372) scale(-1.080 1.080)"/>
 </svg>
+<div class="weather" id="weather" aria-hidden="true"></div>
 
 <div class="app">
   <header>
-    <b id="where">Dungeon 1</b>
+    <b id="where"></b>
     <span id="fx"></span>
     <span class="losses" id="losses"></span>
     <span class="purse" id="gold" role="img"></span>
@@ -49,9 +49,10 @@
       <div class="slot small pile" id="pile"><span id="left">0</span></div>
       <div class="arms"><div class="slot small" id="weapon"><span>No weapon</span></div></div>
       <section class="panel">
-        <div class="hp" id="hp"><svg viewBox="0 0 100 92" aria-hidden="true"><path d="M50 88C-10 45 15 5 50 30 85 5 110 45 50 88Z" fill="#ff5d5d"/><path d="M50 88C110 45 85 5 50 30z" fill="#d93a4c"/></svg><div class="bar"><i id="bar"></i></div><b id="hpN">20</b></div>
+        <div class="hp" id="hp"><div class="bar" id="bar" aria-hidden="true"></div><b id="hpN">20</b><span id="fort" title="The snow fort takes this much off the next hit" hidden></span></div>
         <p id="hint" aria-live="polite"></p>
-        <div class="acts"><button id="run">Run</button><button id="sacrifice">Sacrifice</button></div>
+        <button id="logBtn" title="Open the log"></button>
+        <div class="acts"><button id="run">Hide</button><button id="sacrifice">Bury</button></div>
       </section>
     </div>
     <i id="ruler"></i>
@@ -64,31 +65,36 @@
 
 <dialog id="rules">
   <h2>How to play</h2>
-  <p>Get through the whole deck without running out of health.</p>
+  <p>Get the snowman through the whole deck before he melts.</p>
   <ul>
-    <li>Each room has four cards. Face three, in any order. The fourth stays for the next room. When the deck is empty, the last card is left behind, so save a bad one for it.</li>
-    <li><b>Monsters</b> (spades) cost health equal to their value. A weapon takes its power off that.</li>
-    <li><b>Weapons</b> (diamonds) are always used on monsters. After a kill, the weapon's power drops to that monster's value: kill a 2 and it is a 2. A monster above its power breaks it. A new weapon replaces the old one.</li>
-    <li><b>Sacrifice</b> a weapon with three or more kills to give it up. If you then win the dungeon, you get a random special weapon. More kills make it stronger. You keep one per dungeon, so after several sacrifices you choose.</li>
-    <li><b>Traps</b> (clubs) cost half their value, rounded down. Weapons do not help. From the second trap in a row, you also find coins.</li>
-    <li><b>Potions</b> (hearts) heal their value, up to 20 health. Only the first in each room works. The third potion in a row is an overdose and costs its value instead.</li>
-    <li><b>Spells</b> work when you pick them. Fireball burns the rest of the room, Frost nova keeps it and adds three more cards to choose from, and Teleport skips the next six cards.</li>
-    <li><b>Run</b> before facing a card to send the room to the bottom of the deck. You cannot run twice in a row.</li>
-    <li>In a row means with no other kind of card in between. It carries over from room to room.</li>
+    <li>Each day has four cards. Face three, in any order. The fourth stays for the next day. When the deck is empty, the last card is left behind, so save a bad one for it.</li>
+    <li>Purple and green cards hurt you: spades are enemies and clubs are hazards. Blue and red cards help you: diamonds are weapons and hearts are treats.</li>
+    <li><b>Enemies</b> (spades) melt you by their value. A weapon takes its power off that.</li>
+    <li><b>Weapons</b> (diamonds) are always used on enemies. After a kill, the weapon's power drops to that enemy's value: kill a 2 and it is a 2. An enemy above its power breaks it. A new weapon replaces the old one.</li>
+    <li><b>Bury</b> a weapon with three or more kills in the snow to give it up. If you then win the stage, you dig up a random special weapon. More kills make it stronger. You keep one per stage, so after burying several you choose.</li>
+    <li><b>Hazards</b> (clubs) melt you by half their value, rounded down. Weapons do not help, except a street sweeper. From the second hazard in a row, you also find carrots.</li>
+    <li><b>Treats</b> (hearts) freeze you again by their value, up to 20 snow. Only the first each day works. The third treat in a row is a brain freeze and melts you by its value instead.</li>
+    <li><b>Spells</b> work when you pick them. An avalanche sweeps away the rest of the day, a cold snap keeps it and adds three more cards to choose from, and a sled ride skips the next six cards. Fresh ice makes your weapon like new and worth 3 more. A flash freeze turns the strongest other enemy into an icicle worth half, for this stage only. A snow fort takes up to 10 off the next hit.</li>
+    <li><b>Some cards change overnight</b> when you leave them behind. A slow-set sorbet gains 4 and a bonfire 3, up to 14. A hungry hare eats four carrots and hops off, or stays if you have fewer.</li>
+    <li><b>Hide</b> before facing a card to send the day to the bottom of the deck. You cannot hide two days in a row.</li>
+    <li>In a row means with no other kind of card in between. It carries over from day to day.</li>
     <li>J is 11, Q is 12, K is 13 and A is 14.</li>
-    <li>A win pays gold and sometimes a card. In the shop you can buy cards and remove or sell two per visit.</li>
-    <li>Then choose one of three roads on the map. Its monsters join your deck for good. Riskier roads climb to better places, with more gold and a better stop. Every step makes all the roads worse.</li>
-    <li>The dragon waits at the end of the map. Beat it to win the run.</li>
-    <li>You start every dungeon holding your starter sword, even if it broke in the last one. The shop sells upgrades.</li>
-    <li>A loss pays nothing and adds a monster: small after a low-risk dungeon, big after a high-risk one. You stay where you were on the map. The third loss ends the run.</li>
+    <li>A win pays carrots and sometimes a card. In the shop you can buy cards, open one booster pack of random cards, and remove or sell two cards per visit.</li>
+    <li>Then choose one of three roads on the map. Its enemies join your deck for good. Riskier roads climb to better places, with more carrots and a better stop. Every step makes all the roads worse.</li>
+    <li>The year goes from autumn through winter and spring to summer, two stages each. The midsummer sun waits at the end. Beat it to win the run.</li>
+    <li>You start every stage with your own arm as a weapon, even if it broke in the last one. The shop sells better ones.</li>
+    <li>Melting pays nothing and adds an enemy: small after a low-risk stage, big after a high-risk one. You stay where you were on the map. You have three snowballs, each time melts one, and the third ends the run.</li>
   </ul>
-  <p>Keys: 1 to 4 pick a card, R runs, S sacrifices.</p>
+  <p>Keys: 1 to 8 pick a card, H hides, B buries, L opens the log.</p>
   <div class="row"><button id="restart">Start a new run</button><button class="main" data-close>Close</button></div>
 </dialog>
+<dialog id="packView"><h2>Booster pack</h2><div class="fan" id="packCards"></div><div class="row"><button class="main" data-close>Add to your deck</button></div></dialog>
+<dialog id="logView"><h2>What happened</h2><div id="logList" tabindex="0"></div><div class="row"><button class="main" data-close>Close</button></div></dialog>
 <dialog id="deckView"><h2>Your deck</h2><div id="deckGrid"></div><p id="deckNote"></p><div class="row"><button class="main" data-close>Close</button></div></dialog>
 
 <script src="game.js"></script>
 <script src="art.js"></script>
+<script src="log.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>
