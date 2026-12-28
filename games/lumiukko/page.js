@@ -15,13 +15,14 @@ window.onSnowman = s => {
   document.body.dataset.season = s.season;
   document.body.dataset.state = s.painting ? 'painting' : menu ? 'menu' : 'play';
   if (menu && !s.painting) { $('load').hidden = true; $('choose').hidden = false; }
-  $('hud').hidden = menu || editing(); $('pad').hidden = menu || editing() || !matchMedia('(pointer: coarse)').matches || s.state === 'won' || s.state === 'lost';
+  $('hud').hidden = menu || editing(); $('pad').hidden = menu || editing() || !matchMedia('(pointer: coarse)').matches || s.state === 'won' || s.state === 'lost' && !s.rescue;
   $('where').textContent = s.level;
   [...$('snow').children].forEach((x, i) => x.classList.toggle('on', i < s.snow));
   $('snow').classList.toggle('low', s.snow <= 3); $('snow').setAttribute('aria-valuenow', s.snow);
   [...$('lives').children].forEach((x, i) => x.classList.toggle('gone', i >= s.lives)); $('lives').setAttribute('aria-label', `${s.lives} lives left`);
   $('carrots').textContent = `${s.carrots}/${s.of}`;
   $('clock').textContent = time(s.seconds);
+  $('sand').style.setProperty('--left', s.sand); $('sand').setAttribute('aria-valuenow', Math.round(s.sand * 100)); $('sand').classList.toggle('back', s.back);
   if (s.driver !== 'human' && !menu) byBot = true;
   $('ai').setAttribute('aria-pressed', s.driver === 'bot'); $('ai').textContent = s.driver === 'bot' ? 'The AI plays' : 'Let the AI play';
   $('soundBtn').setAttribute('aria-pressed', s.sound);
@@ -29,18 +30,23 @@ window.onSnowman = s => {
   say();
   const won = s.state === 'won' && !menu && !editing();
   if (won && was.state !== 'won') setTimeout(finish, 1300);
-  const lost = s.state === 'lost';
-  if (lost && was.state !== 'lost') setTimeout(menu ? again : grilled, 1700);
+  const lost = s.state === 'lost', over = lost && !s.rescue; // he may still turn back time
+  if (over && (was.state !== 'lost' || was.rescue)) setTimeout(menu ? again : grilled, was.rescue ? 500 : 1700);
   if (!won && !lost) $('end').hidden = true;
   $('ai').hidden = lost;
 };
 function say() {
-  const s = now, words = menu || editing() || s.painting || s.state === 'won' || s.state === 'lost' ? '' : s.driver === 'agent' ? 'Someone else’s AI has the controls. Time stands still while it thinks. Press a key to take over.'
-    : s.tip ? TIPS[s.tip][matchMedia('(pointer: coarse)').matches ? 1 : 0] : performance.now() < hintUntil ? s.hint : s.state === 'melted' ? `Melted! Back to the last lantern. ${s.lives === 1 ? 'This is your last try.' : `${s.lives} tries left.`}` : s.sun === 'staring' ? 'The sun is staring! Into the shade!' : s.sun === 'waking' ? 'The sun is waking up…' : '';
+  const s = now, touch = matchMedia('(pointer: coarse)').matches, words = menu || editing() || s.painting || s.back || s.state === 'won' ? ''
+    : s.rescue ? `Melted! ${touch ? 'Hold the hourglass' : 'Hold R'} to turn back time${s.state === 'lost' ? ', or you will be grilled!' : '.'}` : s.state === 'lost' ? '' : s.driver === 'agent' ? 'Someone else’s AI has the controls. Time stands still while it thinks. Press a key to take over.'
+    : s.tip ? TIPS[s.tip][touch ? 1 : 0] : performance.now() < hintUntil ? s.hint : s.state === 'melted' ? `Melted! Back to the last lantern. ${s.lives === 1 ? 'This is your last try.' : `${s.lives} tries left.`}` : s.sun === 'staring' ? 'The sun is staring! Into the shade!' : s.sun === 'waking' ? 'The sun is waking up…' : '';
   $('say').hidden = !words; $('say').textContent = words || '';
 }
 // Moves nobody has told him about yet, for keys and for fingers.
 const TIPS = {
+  wall: ['Jump at the wall and keep holding towards it: he runs up. Press Space on the wall to kick off.', 'Jump at the wall and keep holding towards it: he runs up. Press ▲ on the wall to kick off.'],
+  panel: ['Jump up in front of the boards and keep holding the arrow: he runs along them. Press Space to jump off.', 'Jump up in front of the boards and keep holding the arrow: he runs along them. Press ▲ to jump off.'],
+  gun: ['Hold F to lock the smart pistol on to them. Let go to fire.', 'Hold the pistol to lock on to them. Let go to fire.'],
+  back: ['Ouch! Hold R to turn back time.', 'Ouch! Hold the hourglass to turn back time.'],
   hook: ['Jump and hold V to hook the ring and swing. Let go to fly, or press Space to jump off it.', 'Jump and hold the hook to take the ring and swing. Let go to fly, or jump off it.'],
   saber: ['Press C to swing the lightsaber.', 'Press the green button to swing the lightsaber.'],
   board: ['Press B to ride the skateboard. It is fast, jumps far, and runs over chilis.', 'Press the skateboard to ride it. It is fast, jumps far, and runs over chilis.'],
@@ -48,7 +54,7 @@ const TIPS = {
 // The AI behind the title just starts over.
 function again() { if (now.state !== 'lost' || !menu || editing()) return; own ? snowman.startLevel(Editor.text(own)) : snowman.start(chosen); snowman.drive('bot'); }
 function grilled() {
-  if (now.state !== 'lost' || menu || editing()) return;
+  if (now.state !== 'lost' || now.rescue || menu || editing()) return;
   $('end').classList.add('lost'); $('endTitle').textContent = 'Hävisit, joten sinut grillataan';
   $('endText').textContent = now.driver === 'human' ? 'You lost, so now you are being grilled.' : 'The AI lost, so now it is being grilled.';
   $('next').hidden = $('dare').hidden = true; $('back').hidden = from !== 'editor'; $('again').textContent = 'Try again'; $('again').classList.add('main');
@@ -75,13 +81,13 @@ const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, ed
 let byBot = false; // whether the AI has had the controls at any time in this run
 
 function begin(level) {
-  menu = false; $('title').hidden = true; $('end').hidden = true; hintFor = ''; byBot = false; chosen = level;
+  menu = false; snowman.calm(false); $('title').hidden = true; $('end').hidden = true; hintFor = ''; byBot = false; chosen = level;
   if (own) { const r = snowman.startLevel(Editor.text(own)); if (r?.error) return home(r.error); } else snowman.start(level);
   snowman.drive(asBot ? 'bot' : 'human'); focusGame();
 }
 const focusGame = () => { document.activeElement?.blur(); document.querySelector('body > canvas')?.focus(); };
 function home() {
-  menu = true; snowman.pause(true); $('title').hidden = false; $('end').hidden = true;
+  menu = true; snowman.pause(true); snowman.calm(true); $('title').hidden = false; $('end').hidden = true;
   if (from === 'editor') { own = null; from = ''; }
   again(); gift(); onSnowman(now);
 }
@@ -122,7 +128,7 @@ addEventListener('pointermove', e => { if (!held.has(e.pointerId)) return; const
     while (!window.snowman) await new Promise(ok => setTimeout(ok, 20));
     // Behind the title, the AI is already playing.
     if (store.get('sound') === 'off') snowman.sound(false);
-    snowman.drive('bot');
+    snowman.calm(true); snowman.drive('bot');
     await Editor.receive();
   } catch (e) { $('load').textContent = 'The game could not start: ' + e.message; throw e; }
 })();
