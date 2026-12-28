@@ -9,30 +9,15 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<!-- One landscape for the whole year. The style sheet colours it by season and moves the sun. -->
-<svg class="bg" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-  <defs>
-    <linearGradient id="sky" x2="0" y2="1"><stop class="sky1" offset="0"/><stop class="sky2" offset="1"/></linearGradient>
-    <radialGradient id="glow"><stop class="shine0" offset="0"/><stop class="shine1" offset="1"/></radialGradient>
-    <g id="spruce"><path d="M-6 0h12v22H-6z" fill="#4a3428"/><path class="needles" d="M0-150L30-92H16L42-44H24L54 4H-54L-24-44H-42L-16-92H-30z"/><path class="snowy" d="M0-150L30-92q-14-10-22 0-10-10-20 2-8-8-18-2zM16-92L42-44q-16-10-26 0-14-12-26 0-14-10-32 0L-16-92q18 12 32 0z" fill="#fff"/></g>
-    <g id="birch"><path d="M-13 330L-7-40H7l8 370z" fill="#f4efe6"/><path d="M2-40h5l8 370H4z" fill="#d6cdc0"/><path d="M-9 40l12 4M-10 96l9-3M-2 150l12 4M-11 210l14 4M-4 262l14-4M-7-4l8 3" stroke="#2b2a30" stroke-width="6" stroke-linecap="round"/><path d="M0 30L-62-50M2 0L58-78M0 74L70 8" stroke="#e6dfd3" stroke-width="7" stroke-linecap="round" fill="none"/><g class="leaves"><circle cx="-62" cy="-62" r="54"/><circle cx="56" cy="-92" r="60"/><circle cx="-6" cy="-128" r="70"/><circle cx="80" cy="0" r="42"/><circle class="leaves2" cx="-22" cy="-92" r="46"/><circle class="leaves2" cx="66" cy="-50" r="38"/></g><g class="snowy" stroke="#fff" stroke-width="7" stroke-linecap="round"><path d="M-62-56L-30-14M58-84L30-44M70 2L40 30"/></g></g>
-  </defs>
-  <rect width="1200" height="800" fill="url(#sky)"/>
-  <g class="stars" fill="#fff"><circle cx="90" cy="90" r="2.500"/><circle cx="240" cy="170" r="2"/><circle cx="340" cy="60" r="3"/><circle cx="480" cy="140" r="2"/><circle cx="610" cy="50" r="2.500"/><circle cx="730" cy="170" r="2"/><circle cx="860" cy="80" r="3"/><circle cx="990" cy="190" r="2"/><circle cx="1110" cy="70" r="2.500"/></g>
-  <g class="aurora" fill="none" stroke-linecap="round"><path d="M-40 250C180 110 330 300 560 190S940 90 1240 230" stroke="#5df2b2" stroke-width="58" opacity=".28"/><path d="M-40 190C200 80 360 240 600 140S980 50 1240 160" stroke="#8d8bff" stroke-width="40" opacity=".28"/></g>
-  <g class="sun"><circle r="260" fill="url(#glow)"/><circle class="disc" r="74"/></g>
-  <path class="far" d="M0 470C120 400 220 440 330 410S560 350 690 400s230 10 320-10 140 20 190 40v170H0z"/>
-  <path class="near" d="M0 500c160-40 330-20 520-24s440-20 680 14v110H0z"/>
-  <use href="#spruce" x="70" y="508"/><use href="#spruce" transform="translate(150 516) scale(.75)"/><use href="#spruce" transform="translate(236 510) scale(.9)"/><use href="#spruce" transform="translate(960 508) scale(.95)"/><use href="#spruce" transform="translate(1050 516) scale(.7)"/><use href="#spruce" transform="translate(1130 506) scale(1.050)"/>
-  <g><path d="M320 470h104v56H320z" fill="#b5352a"/><path d="M372 470h52v56h-52z" fill="#8f251d"/><path d="M308 474l64-48 64 48z" fill="#4b3a3a"/><path class="snowy" d="M302 476l70-54 70 54q-18-8-30 0-14-10-26 0-14-10-28 0-14-8-26 0-14-8-30 0z" fill="#fff"/><path d="M336 488h22v18h-22z" fill="#ffd96b"/><path d="M386 484h20v42h-20z" fill="#fff"/></g>
-  <path class="lake" d="M0 530c200-14 400-10 600-6s420-10 600 4v150H0z"/>
-  <path class="ripples" d="M430 556h120M610 580h170M300 596h90M820 556h100M500 616h140" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-  <path class="ground" d="M0 640c140-34 330 10 520 4s420-44 680-2v158H0z"/>
-  <path class="ground2" d="M0 716c260-30 500 16 740 2s340-22 460-6v88H0z"/>
-  <g class="patches" fill="#fff"><path d="M40 690c30-22 130-20 150 0 10 14-160 18-150 0zM890 684c40-20 190-18 200 4 0 16-210 14-200-4zM430 756c50-22 230-16 240 4 0 18-250 14-240-4z"/></g>
-  <use href="#birch" x="96" y="380"/><use href="#birch" transform="translate(1114 372) scale(-1.080 1.080)"/>
-</svg>
-<div class="weather" id="weather" aria-hidden="true"></div>
+<!-- The landscape: painted by scene.js, moved and lit by the style sheet. The sun is the last boss. -->
+<div class="scene" id="scene" aria-hidden="true">
+  <div data-at="back"></div>
+  <div class="aurora"><i></i><i></i></div>
+  <div class="sun"><i class="halo"></i><canvas class="beams"></canvas><div class="disc"><div class="face"><i class="brow"></i><i class="brow r"></i><i class="ball"><b></b></i><i class="ball r"><b></b></i></div></div></div>
+  <div data-at="clouds"></div>
+  <div data-at="front"></div>
+  <canvas id="weather"></canvas>
+</div>
 
 <div class="app">
   <header>
@@ -40,6 +25,7 @@
     <span id="fx"></span>
     <span class="losses" id="losses"></span>
     <span class="purse" id="gold" role="img"></span>
+    <button id="soundBtn" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16 8.500q3 3.500 0 7M18.500 6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     <button id="deckBtn">Deck <i id="deckN">39</i></button>
     <button id="rulesBtn">Rules</button>
   </header>
@@ -47,6 +33,7 @@
     <div class="room" id="room"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
     <div class="table">
       <div class="slot small pile" id="pile"><span id="left">0</span></div>
+      <div class="hero" id="hero" aria-hidden="true"></div>
       <div class="arms"><div class="slot small" id="weapon"><span>No weapon</span></div></div>
       <section class="panel">
         <div class="hp" id="hp"><div class="bar" id="bar" aria-hidden="true"></div><b id="hpN">20</b><span id="fort" title="The snow fort takes this much off the next hit" hidden></span></div>
@@ -61,7 +48,9 @@
   </main>
   <section class="screen" id="screen" hidden></section>
 </div>
+<canvas id="loose" aria-hidden="true"></canvas>
 <div class="hurt" id="hurt"></div>
+<div class="flash" id="flash"></div>
 
 <dialog id="rules">
   <h2>How to play</h2>
@@ -85,7 +74,7 @@
     <li>You start every stage with your own arm as a weapon, even if it broke in the last one. The shop sells better ones.</li>
     <li>Melting pays nothing and adds an enemy: small after a low-risk stage, big after a high-risk one. You stay where you were on the map. You have three snowballs, each time melts one, and the third ends the run.</li>
   </ul>
-  <p>Keys: 1 to 8 pick a card, H hides, B buries, L opens the log.</p>
+  <p>Keys: 1 to 8 pick a card, H hides, B buries, L opens the log, M turns the sound on and off.</p>
   <div class="row"><button id="restart">Start a new run</button><button class="main" data-close>Close</button></div>
 </dialog>
 <dialog id="packView"><h2>Booster pack</h2><div class="fan" id="packCards"></div><div class="row"><button class="main" data-close>Add to your deck</button></div></dialog>
@@ -93,6 +82,10 @@
 <dialog id="deckView"><h2>Your deck</h2><div id="deckGrid"></div><p id="deckNote"></p><div class="row"><button class="main" data-close>Close</button></div></dialog>
 
 <script src="game.js"></script>
+<script src="scene.js"></script>
+<script src="materials.js"></script>
+<script src="fx.js"></script>
+<script src="sound.js"></script>
 <script src="art.js"></script>
 <script src="log.js"></script>
 <script src="ui.js"></script>

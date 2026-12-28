@@ -1,6 +1,6 @@
 // Draws the state from game.js and animates between states.
 {
-  const G = self.Game, A = self.Art;
+  const G = self.Game, A = self.Art, { Fx, Sound } = self;
   const $ = id => document.getElementById(id);
   const SAVE = 'dungeon-card-run-3';
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -36,7 +36,7 @@
   const find = (events, type) => events.find(e => e.type === type);
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const carrots = n => plural(n, 'carrot');
-  const backArt = '<svg viewBox="0 0 100 146" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="#ffffff40"><circle cx="16" cy="18" r="5"/><circle cx="82" cy="28" r="7"/><circle cx="22" cy="120" r="7"/><circle cx="84" cy="124" r="5"/><circle cx="50" cy="12" r="3"/><circle cx="50" cy="134" r="3"/></g><g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M50 37V109M19 55L81 91M19 91L81 55"/><path d="M41 43l9 8 9-8M41 103l9-8 9 8M19 66l11-5-2-12M81 80l-11 5 2 12M19 80l11 5-2 12M81 66l-11-5 2-12" stroke-width="5"/></g></svg>';
+  const backArt = '';
 
   // ---------- cards ----------
   function cardEl(card, { up = false, live = false, tag = '', label = '' } = {}) {
@@ -49,17 +49,22 @@
     if (card.boss) el.dataset.boss = '';
     el.style.setProperty('--delay', `-${(card.id * 0.73) % 4}s`);
     el.innerHTML = `<div class="tilt"><div class="flip"><div class="back">${backArt}</div><div class="front">
-      <div class="top">${'MT'.includes(card.suit) ? `<b class="word">${A.name(card)}</b>` : `<b>${A.rank(card.v)}</b>`}${A.pip(card.suit)}</div><div class="window">${A.picture(card)}<i class="chop">Also hit</i>${card.power || card.trait || card.guest ? `<b class="ribbon">${card.guest ? 'Only here' : A.name(card)}</b>` : ''}</div><div class="tag">${tag}</div><div class="shine"></div></div></div></div><button class="hit"></button>`;
+      <div class="window"></div>${A.picture(card)}
+      <div class="top">${'MT'.includes(card.suit) ? `<b class="word">${A.name(card)}</b>` : `<b>${A.rank(card.v)}</b>`}${A.pip(card.suit)}</div>
+      <div class="over"><i class="chop">Also hit</i>${card.power || card.trait || card.guest ? `<b class="ribbon">${card.guest ? 'Only here' : A.name(card)}</b>` : ''}</div><div class="tag">${tag}</div><div class="foil"></div><div class="shine"></div></div></div></div><button class="hit"></button>`;
     el.querySelector('.hit').setAttribute('aria-label', label || title(card));
     el.addEventListener('pointermove', e => {
       if (e.pointerType === 'touch') return;
       const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
       el.style.setProperty('--ry', `${(x - 0.5) * 22}deg`);
       el.style.setProperty('--rx', `${(0.5 - y) * 18}deg`);
+      el.style.setProperty('--tx', (x - 0.5).toFixed(3));
+      el.style.setProperty('--ty', (y - 0.5).toFixed(3));
       el.style.setProperty('--mx', `${x * 100}%`);
       el.style.setProperty('--my', `${y * 100}%`);
     });
-    el.addEventListener('pointerleave', () => { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); });
+    el.addEventListener('pointerleave', () => { for (const k of ['--rx', '--ry']) el.style.setProperty(k, '0deg'); for (const k of ['--tx', '--ty']) el.style.setProperty(k, 0); });
+    el.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch' && el.classList.contains('live')) Sound.play('hover'); });
     return el;
   }
   const title = card => ('MT'.includes(card.suit) ? A.name(card) : `${A.name(card)}, ${A.rank(card.v)} of ${A.suit(card.suit)}${card.guest ? ', only in this stage' : ''}`);
@@ -97,6 +102,7 @@
   function sync(jump) {
     const want = new Map();
     setPlaces(s.room.length);
+    hud(); // first, because its words and the season can move the places on the table
     s.room.forEach((card, i) => { if (card) { const b = box(slots[i]); want.set(card.id, { card, x: b.x, y: b.y, w: b.w, z: 5, live: true }); } });
     if (s.weapon) {
       const b = box($('weapon')), arms = box($('weapon').parentElement), kills = s.weapon.slain;
@@ -151,7 +157,8 @@
         if (!jump) anim(rank, [{ transform: 'none' }, { transform: 'scale(1.7) rotate(-10deg)', offset: 0.3 }, { transform: 'none' }], 500);
       }
       if (armed) el.style.setProperty('--heat', Math.min(s.weapon.slain.length, G.CONFIG.sacrificeKills));
-      const go = () => { if (pool.get(id) !== el) return; put(el, t.x, t.y, t.w / size, t.z); el.classList.add('up'); };
+      const fresh = !el.classList.contains('up') && !jump;
+      const go = () => { if (pool.get(id) !== el) return; if (fresh) { Sound.play('deal'); if (t.card.boss) Sound.play('sun'); } put(el, t.x, t.y, t.w / size, t.z); el.classList.add('up'); };
       delay ? setTimeout(go, calm.matches ? 0 : delay) : go();
       const seen = t.live ? G.foresee(s, t.card) : null;
       const cleaved = seen && seen.events.find(e => e.cleaved);
@@ -165,20 +172,56 @@
       tag.hidden = !t.live;
       const snaps = !!seen && !!find(seen.events, 'broke');
       el.querySelector('.crack')?.remove();
-      if (snaps) el.querySelector('.window').insertAdjacentHTML('beforeend', A.crack);
+      if (snaps) el.querySelector('.over').insertAdjacentHTML('beforeend', A.crack);
       el.querySelector('.hit').setAttribute('aria-label', `${title(t.card)}. ${text}${snaps ? ', breaks your weapon' : ''}${cleaved ? `, also hits ${title(cleaved.card)}` : ''}${about(t.card) ? `. ${about(t.card)}` : ''}`);
       el.querySelector('.hit').title = about(t.card);
     }
-    hud();
+    holds();
   }
 
-  // A used card falls off the table.
+  // How a used card goes: hot things burn up, treats melt, spells go up in sparks and the rest falls.
   function drop(el) {
     el.classList.remove('live');
     el.style.zIndex = 30;
-    const T = el.style.transform, turn = rnd(-40, 40);
-    anim(el, [{ transform: T, opacity: 1 }, { transform: `${T} translate(${turn}px, 60%) rotate(${turn / 2}deg)`, opacity: 0 }], 420, { easing: 'ease-in', fill: 'forwards' }).then(() => el.remove());
+    const T = el.style.transform, turn = rnd(-40, 40), { suit } = el.dataset, b = box(el);
+    const gone = p => p.then(() => el.remove());
+    if (calm.matches || el.classList.contains('kills') || suit === 'D') return gone(anim(el, [{ transform: T, opacity: 1 }, { transform: `${T} translate(${turn}px, 60%) rotate(${turn / 2}deg)`, opacity: 0 }], 420, { easing: 'ease-in', fill: 'forwards' }));
+    if ('SC'.includes(suit)) {
+      el.classList.add('burning');
+      el.insertAdjacentHTML('beforeend', '<i class="singe"></i>');
+      Sound.play('burn');
+      for (let i = 0; i < 6; i++) setTimeout(() => bits(b.cx + rnd(-b.w, b.w) * 0.4, b.cy + rnd(-b.h, b.h) * 0.4, COLOURS.S, 5, 60), i * 90);
+      return gone(anim(el, [{ '--burn': 0, opacity: 1 }, { '--burn': 0.92, opacity: 1, offset: 0.92 }, { '--burn': 1, opacity: 0 }], 680, { easing: 'cubic-bezier(.4,0,.8,.7)', fill: 'forwards' }));
+    }
+    if (suit === 'H') {
+      for (let i = 0; i < 4; i++) setTimeout(() => bits(b.cx + rnd(-b.w, b.w) * 0.35, b.y + b.h * 0.95, COLOURS.H, 4, 50), i * 80);
+      return gone(anim(el, [{ transform: T, opacity: 1, filter: 'none' }, { transform: `${T} translateY(38%) scale(1.06, .62)`, opacity: 0.9, filter: 'blur(1px)', offset: 0.6 }, { transform: `${T} translate(-6%, 92%) scale(1.18, .08)`, opacity: 0, filter: 'blur(5px)' }], 560, { easing: 'ease-in', fill: 'forwards' }));
+    }
+    bits(b.cx, b.cy, COLOURS.star, 18, 130);
+    return gone(anim(el, [{ transform: T, opacity: 1, filter: 'brightness(1)' }, { transform: `${T} translateY(-8%) scale(1.08)`, opacity: 0, filter: 'brightness(3)' }], 380, { fill: 'forwards' }));
   }
+
+  // ---------- the snowman ----------
+  const hero = q => $('hero').querySelector(q);
+  // Puts the weapon you hold in his hand.
+  function holds() {
+    const card = s.weapon && s.weapon.card, key = card ? String(card.id) : '';
+    if (hero('.h-held').dataset.id === key) return;
+    hero('.h-held').dataset.id = key;
+    hero('.h-held').innerHTML = card ? A.picture(card) : '';
+    if (card) anim(hero('.h-held'), [{ transform: 'scale(.2) rotate(-90deg)' }, { transform: 'scale(1.15) rotate(8deg)', offset: 0.6 }, { transform: 'none' }], 420);
+  }
+  // Short moves, on top of the breathing in the style sheet.
+  const ACT = {
+    swing: () => { anim(hero('.h-arm'), [{ transform: 'none' }, { transform: 'rotate(-62deg)', offset: 0.3 }, { transform: 'rotate(52deg) translateX(6%)', offset: 0.55 }, { transform: 'none' }], 480); anim(hero('.h-sway'), [{ transform: 'none' }, { transform: 'translateX(-4%) rotate(-7deg)', offset: 0.3 }, { transform: 'translate(9%, -3%) rotate(9deg)', offset: 0.55 }, { transform: 'none' }], 480); },
+    ouch: k => { anim(hero('.h-sway'), [{ transform: 'none', filter: 'none' }, { transform: `translateX(-${6 + k}%) rotate(-${6 + k}deg) scale(1.08, .9)`, filter: 'sepia(1) saturate(5) hue-rotate(-30deg)', offset: 0.25 }, { transform: 'translateX(4%) rotate(4deg)', filter: 'none', offset: 0.6 }, { transform: 'none' }], 520); anim(hero('.h-eye'), [{ transform: 'scaleY(.15)' }, { transform: 'scaleY(.15)', offset: 0.7 }, { transform: 'none' }], 520); },
+    grow: () => anim(hero('.h-sway'), [{ transform: 'none' }, { transform: 'scale(1.1, .88)', offset: 0.25 }, { transform: 'scale(.93, 1.14) translateY(-2%)', offset: 0.55 }, { transform: 'none' }], 620),
+    chill: () => { anim(hero('.h-head'), [0, -7, 7, -8, 8, -5, 5, 0].map(a => ({ transform: `rotate(${a}deg)` })), 620, { easing: 'linear' }); anim(hero('.h-sway'), [{ filter: 'none' }, { filter: 'hue-rotate(-20deg) saturate(3) brightness(.85)', offset: 0.3 }, { filter: 'none' }], 1100); },
+    cheer: () => anim(hero('.h-sway'), [[0, 1], [-14, 1.05], [0, 0.93], [-9, 1.03], [0, 1]].map(([y, k]) => ({ transform: `translateY(${y}%) scaleY(${k})` })), 760, { easing: 'ease-in-out' }),
+    duck: () => anim(hero('.h-sway'), [{ transform: 'none' }, { transform: 'translateY(6%) scale(1.12, .6)', offset: 0.3 }, { transform: 'translateY(6%) scale(1.12, .6)', offset: 0.7 }, { transform: 'none' }], 800),
+  };
+  const act = (name, x) => { ACT[name](x); };
+  const body = () => { const b = box($('hero')); return { ...b, cy: b.y + b.h * 0.45 }; }; // where things fly to and from
 
   // ---------- numbers and hints ----------
   const RUN_WHY = {
@@ -192,9 +235,15 @@
     const { id, name } = G.seasonAt(stage()), old = document.body.dataset.season;
     document.body.dataset.stage = stage();
     document.body.dataset.phase = s.phase;
+    const boss = s.phase === 'room' && s.room.some(c => c && c.boss), dusk = s.phase === 'won';
+    document.body.dataset.boss = boss ? 'here' : stage() === G.SEASONS.length * 2 && !dusk ? 'near' : '';
+    self.Scene.show(dusk ? 'dusk' : id, dusk ? 'won' : stage());
+    Fx.season(id, boss);
+    Sound.place(boss ? 'boss' : id);
     if (old === id) return;
     document.body.dataset.season = id;
     if (!old || s.phase === 'intro') return;
+    Sound.play('turn');
     const sign = document.createElement('div');
     sign.className = 'turned';
     sign.textContent = `${name} is here`;
@@ -254,15 +303,10 @@
   }
 
   // ---------- effects ----------
-  function bits(x, y, colours, count, spread = 90) {
-    if (calm.matches) return;
-    for (let i = 0; i < count; i++) {
-      const b = document.createElement('i'), a = rnd(0, 6.28), d = rnd(spread * 0.4, spread), k = rnd(0.6, 1.6);
-      b.className = 'bit';
-      b.style.cssText = `left:${x - 5}px;top:${y - 5}px;background:${colours[i % colours.length]}`;
-      fxl.append(b);
-      anim(b, [{ transform: `scale(${k})`, opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d + 40}px) rotate(${rnd(-300, 300)}deg) scale(0)`, opacity: 1 }], rnd(450, 800)).then(() => b.remove());
-    }
+  // Loose matter. Every set in COLOURS says what it is made of; a plain list of colours is embers.
+  function bits(x, y, matter, count, spread = 90) {
+    const b = board.getBoundingClientRect(), parts = matter.of || [['ember', matter, 1]];
+    for (const [kind, colours, share] of parts) Fx.burst(kind, x + b.left, y + b.top, colours, Math.ceil(count * share), spread);
   }
   function float(x, y, text, colour, k = 1) {
     const f = document.createElement('div');
@@ -277,7 +321,18 @@
     anim(board, [0, -k, k, -k * 0.6, k * 0.4, 0].map(x => ({ transform: `translate(${x}px, ${Math.abs(x) / 3}px)` })), 320, { easing: 'linear' });
     if (hurt) anim($('hurt'), [{ opacity: Math.min(0.9, 0.25 + d / 16) }, { opacity: 0 }], 500);
   }
-  const COLOURS = { S: ['#8d6be0', '#cbb7ff', '#6345b5'], C: ['#3fae93', '#a9ecd9', '#26806c'], D: ['#fff', '#bfe9ff', '#7fc4f0'], H: ['#ff4d5e', '#ffb3a6', '#fff'], snow: ['#fff', '#dff4ff', '#a9d8f2'], ice: ['#fff', '#bfe9ff', '#6cc3f2'], gold: ['#ff8a1f', '#ffc531', '#4fbf6b'], warp: ['#ffd96b', '#fff', '#e0432f'], frost: ['#8ff0ff', '#3aa9de', '#fff'] };
+  const COLOURS = {
+    S: { of: [['ember', ['#ff8a2a', '#ffc531', '#ff5a26'], 1.6], ['spark', ['#ffe9b0', '#ffb04a'], 1.2], ['steam', ['#6a5a78'], 0.3]] },
+    C: { of: [['steam', ['#e8fff4', '#cfe8de'], 0.9], ['ember', ['#ffc531', '#ff8a2a'], 0.8]] },
+    D: { of: [['spark', ['#ffffff', '#bfe9ff'], 1.4], ['shard', ['#dfeaf3', '#9fb6ca', '#c6d6e3'], 0.9]] },
+    H: { of: [['drip', ['#ff8fa8', '#ffd0c0', '#fff4e4'], 1.4]] },
+    snow: { of: [['powder', ['#ffffff', '#dff0ff'], 1.8], ['shard', ['#ffffff', '#cfe4f6'], 0.4]] },
+    ice: { of: [['shard', ['#dff6ff', '#8fd8f8', '#b9ecff'], 1.2], ['powder', ['#ffffff'], 0.8]] },
+    gold: { of: [['star', ['#ffd35c', '#ffb02e', '#fff0b0'], 1.4]] },
+    star: { of: [['star', ['#8ff0ff', '#c9b0ff', '#ffffff'], 1.2]] },
+    warp: { of: [['powder', ['#ffffff'], 1.5], ['star', ['#ffd96b', '#ffffff'], 0.8]] },
+    frost: { of: [['shard', ['#c8f8ff', '#5cc8f0'], 1], ['star', ['#8ff0ff', '#ffffff'], 0.8]] },
+  };
 
   const add = (cls, css, html = '') => {
     const e = document.createElement('i');
@@ -321,6 +376,7 @@
   // A card goes under the snow from the bottom up.
   async function bury(el, colours = COLOURS.snow) {
     const b = box(el);
+    Sound.play('crunch');
     el.classList.remove('live');
     for (let i = 0; i < 3; i++) setTimeout(() => bits(b.cx + rnd(-b.w, b.w) / 4, b.y + b.h * (0.85 - i * 0.3), colours, 7, 80), i * 110);
     await anim(el, [{ clipPath: 'inset(-10% -10% 0 -10%)' }, { clipPath: 'inset(-10% -10% 100% -10%)' }], 420, { easing: 'ease-in', fill: 'forwards' });
@@ -333,6 +389,8 @@
     const el = s.weapon && pool.get(s.weapon.card.id);
     if (!el) return;
     const b = box(el), full = n >= G.CONFIG.sacrificeKills;
+    Sound.play(full ? 'charge' : 'combo', n);
+    act('cheer');
     float(b.cx + b.w * 0.35, b.y + b.h * 0.2, COMBO[n] || `Rampage ×${n}`, full ? '#8ff0ff' : '#fff', Math.min(1.5, 0.75 + n * 0.12));
     bits(b.cx, b.cy, full ? COLOURS.frost : COLOURS.D, 6 + n * 6, 60 + n * 25);
     ring(b.cx, b.cy, full ? '#8ff0ff' : '#fff', b.w * (1.2 + n * 0.35));
@@ -349,13 +407,14 @@
       const e = add('loose', `left:${b.cx - 13}px;top:${b.cy - 13}px`, A.carrot), x = rnd(-60, 60);
       await anim(e, [{ transform: 'scale(.3)' }, { transform: `translate(${x}px, ${rnd(-90, -50)}px) scale(1.2)`, offset: 0.35, easing: 'ease-in' }, { transform: `translate(${to.cx - b.cx}px, ${to.cy - b.cy}px) scale(.7)` }], 640, { delay: i * 80, fill: 'backwards' });
       e.remove();
+      Sound.play('coin');
       $('gold').lastChild.textContent = old + i + 1;
       anim($('gold'), [{ transform: 'scale(1.25)' }, { transform: 'none' }], 200);
     }));
     $('gold').lastChild.textContent = s.gold;
   }
 
-  const hearts = n => { const hp = box($('hp').firstElementChild); shake(n); float(hp.cx + 60, hp.cy, `−${n}`, '#ff8a8a'); };
+  const hearts = n => { const me = body(); shake(n); act('ouch', Math.min(n, 12)); float(me.cx, me.y + me.h * 0.1, `−${n}`, '#ff8a7a', 1 + Math.min(n, 14) / 22); bits(me.cx, me.cy, COLOURS.snow, 6 + n * 2, 70 + n * 7); bits(me.cx, me.cy, { of: [['drip', ['#9fdcf7', '#dff5ff'], 1]] }, 4 + n, 80); };
 
   const slash = b => {
     const cut = add('slash', `left:${b.cx - b.w * 0.75}px;top:${b.cy - 4}px;width:${b.w * 1.5}px`);
@@ -364,6 +423,20 @@
   const recoil = tilt => anim(tilt, [{ transform: 'none' }, { transform: 'translate(8px,-6px) rotate(6deg) scale(.95)' }, { transform: 'translate(-4px,3px) rotate(-3deg)' }, { transform: 'none' }], 300);
 
   const swig = tilt => anim(tilt, [{ transform: 'none' }, { transform: 'translateY(-18px) rotate(-14deg)' }, { transform: 'translateY(-18px) rotate(12deg)' }, { transform: 'translateY(-14px) rotate(0)' }], 300);
+
+  // The last blow of the run: everything stops, goes white, and the light goes out of the sky.
+  async function sunset({ b, tilt }) {
+    Sound.play('shatter');
+    Sound.play('sun');
+    anim($('flash'), [{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 0.85, offset: 0.3 }, { opacity: 0 }], 1500, { easing: 'linear' });
+    await Fx.stop(320);
+    for (let i = 0; i < 5; i++) { bits(b.cx, b.cy, COLOURS.S, 26, 260); ring(b.cx, b.cy, i % 2 ? '#ffd35c' : '#fff', b.w * (3 + i), 900); shake(10, false); await wait(130); }
+    anim(tilt, [{ transform: 'none' }, { transform: 'scale(1.3) rotate(8deg)', filter: 'brightness(4)' }], 400, { fill: 'forwards' });
+    document.body.dataset.boss = 'down';
+    await wait(500);
+  }
+  // What each event sounds like, when its animation does not say so itself.
+  const NOISE = { broke: 'shatter', blocked: 'crack', sprung: 'sizzle', overdosed: 'freeze', wasted: 'gulp', healed: 'gulp', equipped: 'slash', burned: 'avalanche', froze: 'freeze', whetted: 'crack', chilled: 'freeze', built: 'build', sheltered: 'punch', hopped: 'hop', skipped: 'whoosh', found: 'gold' };
 
   // One animation per event from the rules, played in order. Events with none here (dealt, lost and
   // so on) show when the table or the next screen is drawn. `at` is the card you faced: its element,
@@ -375,6 +448,7 @@
         const el = pool.get(e.card.id), b = box(el);
         el.classList.remove('live');
         slash(b);
+        Sound.play('hit', 3);
         recoil(el.querySelector('.tilt'));
         bits(b.cx, b.cy, COLOURS.S, 14);
         float(b.cx, b.cy, 'Ploughed', '#ffd9a8');
@@ -384,25 +458,40 @@
       at.pause = e.weapon ? 240 : 120;
       if (e.weapon) {
         anim(pool.get(e.weapon.id).querySelector('.tilt'), [{ transform: 'none' }, { transform: 'translateY(-24px) rotate(-16deg)', offset: 0.35 }, { transform: 'none' }], 380);
-        await wait(110);
+        act('swing');
+        await wait(150);
         slash(b);
+        Sound.play('slash');
+        await wait(60);
+        Sound.play('hit', e.card.v / 3);
         recoil(tilt);
-      } else await anim(tilt, [{ transform: 'none' }, { transform: 'translateY(-20px) scale(1.08)', offset: 0.4 }, { transform: 'translateY(34px) scale(1.2)' }], 260, { easing: 'ease-in' });
+        bits(b.cx, b.cy, COLOURS.D, 8, 130);
+        if (e.card.boss) return sunset(at);
+        await Fx.stop(40 + e.card.v * 7);
+      } else {
+        await anim(tilt, [{ transform: 'none' }, { transform: 'translateY(-20px) scale(1.08)', offset: 0.4 }, { transform: 'translateY(34px) scale(1.2)' }], 260, { easing: 'ease-in' });
+        Sound.play('punch');
+        await Fx.stop(50);
+      }
       bits(b.cx, b.cy, colours, e.loose ? 26 : 14);
       at.frozen = e.loose;
     },
     broke(e, at) {
       at.pause = 420;
       shatter(e.card.id);
+      hero('.h-held').innerHTML = hero('.h-held').dataset.id = '';
+      act('ouch', 2);
       const w = box($('weapon'));
       float(w.cx, w.cy, 'Broken', '#fff');
     },
     blocked(e, { b, frozen }) {
       float(b.cx, b.cy, frozen ? 'Frozen solid' : 'Blocked', frozen ? '#8ff0ff' : '#fff');
     },
-    hurt(e) {
+    async hurt(e) {
+      Sound.play('hurt', e.amount);
       hearts(e.amount);
       hudHealth();
+      if (e.amount > 4) await Fx.stop(30 + e.amount * 7);
     },
     async sprung(e, at) {
       at.pause = 140;
@@ -419,6 +508,7 @@
       await anim(tilt, [0, -10, 10, -14, 14, 0].map(a => ({ transform: `translateY(-14px) rotate(${a}deg) scale(${1 + Math.abs(a) / 80})` })), 420, { easing: 'linear' });
       bits(b.cx, b.cy, COLOURS.frost, 26, 130);
       ring(b.cx, b.cy, '#8ff0ff', b.w * 2);
+      act('chill');
       float(b.cx, b.cy, 'Brain freeze', '#8ff0ff');
       // The whole room swims for a moment.
       anim($('room'), [0, 2, -2, 1, 0].map(a => ({ transform: `rotate(${a}deg)`, filter: `hue-rotate(${a * 25}deg)` })), 600, { easing: 'ease-in-out' });
@@ -428,16 +518,18 @@
       float(b.cx, b.cy, e.why === 'second' ? 'No effect' : 'Fully frozen', '#fff');
     },
     async healed(e, { b, tilt }) {
-      const hp = box($('hp').firstElementChild);
+      const hp = body();
       await swig(tilt);
       for (let i = 0; i < (calm.matches ? 0 : 9); i++) {
-        const d = add('bit', `border-radius:50%;background:${COLOURS.H[i % 2]};left:${b.cx - 5}px;top:${b.cy - 5}px`);
+        const d = add('bit', `border-radius:50%;background:${i % 2 ? '#ffb3c4' : '#fff4e4'};left:${b.cx - 5}px;top:${b.cy - 5}px`);
         const x = hp.cx - b.cx, y = hp.cy - b.cy;
         anim(d, [{ transform: 'scale(1.4)' }, { transform: `translate(${x * 0.3 + rnd(-60, 60)}px, ${y * 0.3 + rnd(-60, 20)}px) scale(1.7)`, offset: 0.45 }, { transform: `translate(${x}px, ${y}px) scale(.5)` }], 520, { delay: i * 25, fill: 'backwards', easing: 'ease-in-out' }).then(() => d.remove());
       }
       await wait(480);
-      float(hp.cx + 60, hp.cy, `+${e.amount}`, '#c9f0ff');
-      anim($('hp').firstElementChild, [{ transform: 'scale(1.5)' }, { transform: 'none' }], 350);
+      float(hp.cx, hp.y, `+${e.amount}`, '#c9f0ff');
+      act('grow');
+      Sound.play('heal');
+      bits(hp.cx, hp.cy, COLOURS.snow, 16, 90);
       hudHealth();
     },
     async equipped(e, { b, tilt }) {
@@ -492,21 +584,23 @@
     async built(e, { b, tilt }) {
       await anim(tilt, [{ transform: 'none' }, { transform: 'translateY(-14px) scale(1.12)', offset: 0.6 }, { transform: 'none' }], 320);
       bits(b.cx, b.cy, COLOURS.snow, 24, 140);
-      const hp = box($('hp'));
-      ring(hp.x + 30, hp.cy, '#fff', 160);
+      const hp = body();
+      bits(hp.cx, hp.y + hp.h * 0.8, COLOURS.snow, 26, 110);
+      ring(hp.cx, hp.cy, '#fff', 200);
+      act('cheer');
       hudFort();
     },
     sheltered(e) {
-      const hp = box($('hp').firstElementChild);
+      const hp = body();
       bits(hp.cx, hp.cy, COLOURS.snow, 22, 110);
-      float(hp.cx + 60, hp.y - 14, `Fort took ${e.amount}`, '#fff');
+      float(hp.cx, hp.y, `Fort took ${e.amount}`, '#fff');
       hudFort();
     },
     async grew(e) {
       const el = pool.get(e.card.id);
       if (!el) return;
       const b = box(el);
-      bits(b.cx, b.cy, e.card.suit === 'H' ? COLOURS.ice : ['#ff5a26', '#ffc531'], 14, 90);
+      bits(b.cx, b.cy, e.card.suit === 'H' ? COLOURS.ice : COLOURS.S, 14, 90);
       float(b.cx, b.cy, `+${e.to - e.card.v}`, e.card.suit === 'H' ? '#c9f0ff' : '#ffb35c');
       await anim(el.querySelector('.tilt'), [{ transform: 'none' }, { transform: 'scale(1.14)', offset: 0.4 }, { transform: 'none' }], 380);
     },
@@ -553,19 +647,21 @@
     el.classList.remove('live');
     el.style.zIndex = 30;
     const at = { card, el, b: box(el), tilt: el.querySelector('.tilt'), pause: 0 };
-    for (const e of events) if (SHOW[e.type]) await SHOW[e.type](e, at);
+    for (const e of events) if (SHOW[e.type]) { if (NOISE[e.type]) Sound.play(NOISE[e.type]); await SHOW[e.type](e, at); }
     if (at.pause) await wait(at.pause);
   }
   function hudFort() {
     $('fort').hidden = !s.fort;
     $('fort').textContent = s.fort ? `Fort ${s.fort}` : '';
+    $('hero').classList.toggle('walled', !!s.fort);
   }
   function hudHealth() {
     const full = G.CONFIG.health;
     $('hpN').textContent = s.hp;
     [...$('bar').children].forEach((block, i) => block.classList.toggle('on', i < s.hp));
     $('hp').dataset.level = s.hp > full * 0.6 ? 'high' : s.hp > full * 0.3 ? 'mid' : 'low';
-    $('hp').style.setProperty('--melt', 1 - s.hp / full); // how far the snowman has melted
+    $('hero').dataset.level = $('hp').dataset.level;
+    $('hero').style.setProperty('--melt', 1 - s.hp / full); // how far the snowman has melted
   }
 
   // ---------- turns ----------
@@ -623,6 +719,8 @@
     busy = true;
     try {
       const { card, cards: slain } = find(events, 'sacrificed'), el = pool.get(card.id), b = box(el);
+      Sound.play('charge');
+      hero('.h-held').innerHTML = hero('.h-held').dataset.id = '';
       pool.delete(card.id);
       el.classList.remove('charged');
       el.style.zIndex = 40;
@@ -656,6 +754,8 @@
     busy = true;
     try {
       const p = box($('pile')), size = cardWidth();
+      Sound.play('whoosh');
+      act('duck');
       find(events, 'ran').cards.forEach((card, i) => {
         const el = pool.get(card.id);
         pool.delete(card.id);
@@ -698,20 +798,22 @@
   // The weapons to choose from, or else everything a win put in your deck.
   const prizes = () => [...(s.loot.pulls || []), ...(s.loot.card && !s.loot.choose ? [s.loot.card] : [])];
   const SCREENS = {
-    intro: () => `<div class="title">${A.snowman}<div><h1 lang="fi">Kesän kestävä lumiukko</h1><p>One snowman against everything hot. Leave the yard in autumn, and outlast the summer.</p></div></div>${fan}<button class="main" data-go>Set out</button>`,
+    intro: () => `<div class="title"><div class="hero">${A.hero}</div><div><h1 lang="fi"><span>Kesän</span> <span>kestävä</span> <span>lumiukko</span></h1><p>One snowman against everything hot. Leave the yard in autumn, and outlast the summer.</p></div></div>${fan}<button class="main" data-go>Set out</button>`,
     loot: () => `<div><h2>${G.timeAt(stage())} is behind you</h2><p>${s.loot.choose ? 'The snow gives back what you buried. Choose one weapon for your deck.' : (s.loot.pulls || []).length ? s.loot.card ? 'You dug up a special weapon, and also found a card.' : 'You dug up a special weapon, and found carrots too.' : s.loot.card ? 'You found carrots, and a card for your deck.' : 'You found carrots.'}</p></div>${s.loot.place ? arrival() : GOLD()}${prizes().length ? fan : ''}${s.loot.choose ? '' : '<button class="main" data-shop>To the shop</button>'}`,
     lost: () => `<div><h2>You melted</h2><p>The night freezes you back together. No loot, and ${s.added.length === 1 ? 'an enemy joins' : 'enemies join'} your deck.${G.CONFIG.lossesPerRun - s.losses === 1 ? ' One more loss ends the run.' : ''}</p></div>${fan}<div class="row"><button data-log>What happened</button><button class="main" data-shop>To the shop</button></div>`,
-    shop: () => `<div class="wide"><h2>Shop</h2><p>New cards join your deck.</p>${fan}</div>
+    shop: () => `<div class="wide stall"><h2>${s.perk === 'market' ? 'Market' : 'Shop'}</h2><p>New cards join your deck.</p>${fan}</div>
       <div class="wide sword">${swordShelf()}</div>
       <div class="wide"><h3>Remove or sell cards</h3><p>Pay to remove enemies and hazards, or sell other cards for half their value. <b class="left">${G.trimsLeft(s) ? `${plural(G.trimsLeft(s), 'card')} left this visit.` : 'No more this visit.'}</b></p><div class="deck" data-deck>${deckRows(true)}</div></div>
       <div class="bar-end"><button data-undo ${undo.length ? '' : 'disabled'}>Undo</button><button class="main" data-leave>To the map</button></div>`,
     path: () => `${mapView({ gate: 'The road to midsummer', boss: 'The sun waits' }[s.paths[0].key] || 'Choose your road')}<div class="paths">${s.paths.map(roadCard).join('')}</div>`,
-    won: () => `<div class="title">${A.snowman}<div><h2>You outlasted the summer</h2><p>The sun is down, and ${G.CONFIG.lossesPerRun - s.losses} of your ${G.CONFIG.lossesPerRun} snowballs never melted.</p></div></div>${mapView()}<div class="row"><button data-log>What happened</button><button class="main" data-new>Start a new run</button></div>`,
+    won: () => `<div class="title"><div class="hero">${A.hero}</div><div><h2>You outlasted the summer</h2><p>The sun is down, and ${G.CONFIG.lossesPerRun - s.losses} of your ${G.CONFIG.lossesPerRun} snowballs never melted.</p></div></div>${mapView()}<div class="row"><button data-log>What happened</button><button class="main" data-new>Start a new run</button></div>`,
     over: () => `<div><h2>Only a puddle is left</h2><p>You made it to ${G.timeAt(s.dungeon).toLowerCase()}, and cleared ${plural(s.cleared, 'stage')}.</p></div>${mapView()}<div class="row"><button data-log>What happened</button><button class="main" data-new>Start a new run</button></div>`,
   };
   // ---------- the map ----------
   const LANES = 5;
-  const spot = (col, lane) => ({ x: ((col + 0.5) / s.map.length) * 100, y: ((LANES - lane - 0.5) / LANES) * 100 });
+  // Places stand a little off the grid, always in the same way, so the map looks walked and not drawn with a ruler.
+  const stray = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v) - 0.5; };
+  const spot = (col, lane) => ({ x: ((col + 0.5) / s.map.length) * 100 + stray(col, lane) * 3.4, y: 4 + ((LANES - lane - 0.5) / LANES) * 88 + stray(lane + 9, col) * 6 });
   const placeText = kind => `<b>${G.PLACES[kind].name}.</b> ${G.PLACES[kind].text}`;
   const CAPTION = 'Riskier roads climb to better places. Every step makes all three roads worse.';
   function mapView(heading) {
@@ -729,15 +831,19 @@
         const b = spot(col + 1, l), to = key(col + 1, l), step = s.trail.findIndex(p => key(p.col, p.lane) === k);
         const done = step >= 0 && s.trail[step + 1] && key(s.trail[step + 1].col, s.trail[step + 1].lane) === to;
         const road = at && k === key(at.col, at.lane) && next.has(to);
-        lines += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${done ? 'done' : road ? 'road' : open.has(k) ? '' : 'shut'}" ${road ? `data-risk="${G.DUNGEONS[s.paths[next.get(to)].key].risk}" data-i="${next.get(to)}"` : ''}/>`;
+        // A road bends on its way. The ones that only come later stay faint until you point at what leads to them.
+        const bend = stray(col * 7 + lane, l) * 9, m = (a.x + b.x) / 2, d = `M${a.x} ${a.y}C${m} ${a.y + bend} ${m} ${b.y - bend} ${b.x} ${b.y}`;
+        if (done) lines += `<path d="${d}" class="done"/>`;
+        else if (road) lines += `<path d="${d}" class="bed"/><path d="${d}" class="road" data-risk="${G.DUNGEONS[s.paths[next.get(to)].key].risk}" data-i="${next.get(to)}"/>`;
+        else if (open.has(k) && !walked.has(k)) lines += `<path d="${d}" class="later" ${i !== undefined ? `data-after="${i}"` : ''}/>`;
       }
       const state = walked.has(k) ? 'done' : i !== undefined ? 'next' : open.has(k) ? '' : 'shut';
-      nodes += `<button class="node ${state} ${kind}" style="left:${a.x}%;top:${a.y}%" data-place="${kind}" ${i !== undefined ? `data-i="${i}" data-risk="${G.DUNGEONS[s.paths[i].key].risk}"` : ''} aria-label="${G.PLACES[kind].name}. ${G.PLACES[kind].text}">${A.place(kind)}</button>`;
+      nodes += `<button class="node ${state} ${kind}" style="left:${a.x}%;top:${a.y}%;z-index:${10 - lane}" data-place="${kind}" ${i !== undefined ? `data-i="${i}" data-risk="${G.DUNGEONS[s.paths[i].key].risk}"` : ''} aria-label="${G.PLACES[kind].name}. ${G.PLACES[kind].text}">${A.place(kind)}</button>`;
     }));
     const me = at ? spot(at.col, at.lane) : { x: 1.2, y: 50 };
     // One band per season behind the roads.
     const bands = G.SEASONS.map(x => `<span class="${x.id}">${x.name}</span>`).join('');
-    return `<div class="map">${heading ? `<div class="legend"><h2>${heading}</h2><p class="caption">${CAPTION}</p></div>` : ''}<div class="chart"><div class="bands" aria-hidden="true">${bands}</div><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}<i class="pawn" style="left:${me.x}%;top:${me.y}%">${A.snowman}</i></div></div>`;
+    return `<div class="map">${heading ? `<div class="legend"><h2>${heading}</h2><p class="caption">${CAPTION}</p></div>` : ''}<div class="chart"><div class="bands" aria-hidden="true">${bands}</div><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}<i class="pawn hero" style="left:${me.x}%;top:${me.y}%">${A.hero}</i></div></div>`;
   }
   const pays = p => {
     if (p.place === 'boss') return '<p>Win here and you win the run.</p>';
@@ -759,7 +865,7 @@
   // Lights up a road on the map together with its card.
   function light(i) {
     screen.querySelectorAll('.lit').forEach(x => x.classList.remove('lit'));
-    if (i !== undefined) screen.querySelectorAll(`[data-i="${i}"]`).forEach(x => x.classList.add('lit'));
+    if (i !== undefined) screen.querySelectorAll(`[data-i="${i}"], [data-after="${i}"]`).forEach(x => x.classList.add('lit'));
   }
   for (const type of ['pointerover', 'focusin']) screen.addEventListener(type, e => {
     if (s.phase !== 'path' || busy) return;
@@ -774,11 +880,14 @@
     busy = true;
     try {
       light(i);
+      Sound.play('hop');
       screen.querySelector('.map').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
       const from = { left: pawn.style.left, top: pawn.style.top };
       await anim(pawn, [from, { left: `${to.x}%`, top: `${to.y}%` }], 850, { easing: 'ease-in-out', fill: 'forwards' });
       const node = screen.querySelector(`.node[data-i="${i}"]`), b = box(node);
-      ring(b.cx, b.cy, '#ff7a5c', b.w * 4);
+      ring(b.cx, b.cy, '#fff', b.w * 4);
+      Sound.play('crunch');
+      bits(b.cx, b.cy, COLOURS.snow, 24, 110);
       await anim(node, [{ scale: 1 }, { scale: 1.35 }, { scale: 1 }], 260);
     } finally { busy = false; }
     begin(G.choose(s, i));
@@ -817,6 +926,7 @@
     screen.className = `screen ${s.phase}${still ? ' still' : ''}`;
     screen.innerHTML = SCREENS[s.phase]();
     if (!still) screen.scrollTop = 0;
+    if (!still) Sound.play({ loot: 'win', won: 'win', lost: 'lose', over: 'lose' }[s.phase] || 'paper');
     const row = screen.querySelector('[data-fan]');
     const list = { intro: TEACH, loot: s.loot ? prizes().map(c => [c, '']) : [], lost: s.added.map(c => [c, '']), shop: s.shop.map(c => [c, '']) }[s.phase];
     if (row) list.forEach(([card, text], i) => {
@@ -834,6 +944,7 @@
         await anim(el.querySelector('.tilt'), Array.from({ length: 13 }, (_, k) => ({ transform: `rotate(${k === 12 ? 0 : (k % 2 ? 1 : -1) * k * 0.7}deg) scale(${1 + k * 0.012})` })), 900, { easing: 'linear' });
         if (!el.isConnected) return;
         el.classList.add('up');
+        Sound.play('charge');
         const b = box(el);
         ring(b.cx, b.cy, '#ffd35c', b.w * 3, 800);
         bits(b.cx, b.cy, COLOURS.gold, 30, 200);
@@ -864,6 +975,7 @@
     await wait(350);
     const b = box(el.parentElement);
     bits(b.cx, b.cy, COLOURS.gold, 22, 170);
+    Sound.play('gold');
     for (let i = 1; i <= to && el.isConnected; i++) { put(i); await wait(38); }
     if (el.isConnected) anim(el.parentElement, [{ transform: 'scale(1.2)' }, { transform: 'none' }], 300);
   }
@@ -898,6 +1010,7 @@
       el.classList.remove('live');
       el.style.zIndex = 30;
       spark(el, COLOURS.gold, 16, 120);
+      Sound.play('coin');
       await anim(el, [{ transform: 'none' }, { transform: 'translateY(-16px) scale(1.06)', offset: 0.35 }, { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(.12)` }], 560, { easing: 'ease-in', fill: 'forwards' });
       anim($('deckBtn'), [{ transform: 'scale(1.2)' }, { transform: 'none' }], 300);
     } finally { busy = false; render(true); }
@@ -911,6 +1024,7 @@
     busy = true;
     try {
       const view = $('packView'), row = $('packCards'), b = box(el);
+      Sound.play('paper');
       await anim(el, [0, -4, 4, -7, 7, -9, 9, 0].map(a => ({ transform: `rotate(${a}deg) scale(${1 + Math.abs(a) / 70})` })), 520, { easing: 'linear' });
       ring(b.cx, b.cy, '#ffd35c', b.w * 3, 700);
       bits(b.cx, b.cy, COLOURS.gold, 26, 180);
@@ -925,7 +1039,7 @@
       }));
       const closed = new Promise(ok => view.addEventListener('close', ok, { once: true }));
       view.showModal();
-      for (const cell of row.children) { await wait(320); cell.firstChild.classList.add('up'); cell.classList.add('seen'); }
+      for (const cell of row.children) { await wait(320); cell.firstChild.classList.add('up'); cell.classList.add('seen'); Sound.play(cell.firstChild.classList.contains('better') ? 'gold' : 'deal'); }
       await closed;
       anim($('deckBtn'), [{ transform: 'scale(1.2)' }, { transform: 'none' }], 300);
     } finally { busy = false; render(true); }
@@ -940,6 +1054,7 @@
     busy = true;
     try {
       spark(el, sold ? COLOURS.gold : COLOURS.snow, 14, 90);
+      Sound.play(sold ? 'gold' : 'crunch');
       if (sold) coins(box(el), sold.amount);
       await anim(el, [{ transform: 'scale(1)', clipPath: 'inset(-20% -20% 0 -20%)' }, { transform: 'scale(1.25)', clipPath: 'inset(-20% -20% 0 -20%)', offset: 0.3 }, { transform: 'scale(1.25)', clipPath: 'inset(-20% -20% 110% -20%)' }], 340, { easing: 'ease-in', fill: 'forwards' });
     } finally { busy = false; render(true); }
@@ -955,6 +1070,7 @@
       const mark = screen.querySelectorAll('.tiers .mini')[s.sword - 1];
       mark.classList.remove('none');
       spark(mark, COLOURS.gold, 18, 110);
+      Sound.play('charge');
       await anim(mark, [{ transform: 'scale(1)' }, { transform: 'scale(1.6) rotate(-10deg)', offset: 0.4 }, { transform: 'none' }], 450);
     } finally { busy = false; render(true); }
   }
@@ -979,13 +1095,19 @@
   }
 
   // ---------- dialogs, keys, saving ----------
-  $('hp').insertAdjacentHTML('afterbegin', A.snowman);
+  $('hero').innerHTML = A.hero;
   $('bar').innerHTML = '<i></i>'.repeat(G.CONFIG.health); // one block per point
-  // Whatever falls from the sky, or rises on a hot day. What it looks like depends on the season.
-  $('weather').innerHTML = Array.from({ length: 26 }, () => `<i style="left:${rnd(0, 100)}%;--k:${rnd(0.5, 1.3)};--t:${rnd(8, 17)}s;--delay:-${rnd(0, 17)}s;--sway:${rnd(-9, 9)}vw"></i>`).join('');
+  self.Scene.start($('scene'));
+  Fx.start($('weather'), $('loose'));
+  const sounds = () => { $('soundBtn').setAttribute('aria-pressed', Sound.on); $('soundBtn').title = `Sound is ${Sound.on ? 'on' : 'off'}`; };
+  $('soundBtn').onclick = () => { Sound.toggle(); sounds(); };
+  sounds();
+  document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.matches('.hit, #soundBtn')) Sound.play('tap'); });
+  // The sun keeps an eye on the pointer.
+  addEventListener('pointermove', e => { if (document.body.dataset.boss) { const st = document.body.style; st.setProperty('--lookx', (e.clientX / innerWidth - 0.5).toFixed(3)); st.setProperty('--looky', (e.clientY / innerHeight - 0.2).toFixed(3)); } }, { passive: true });
   $('run').onclick = runAway;
   $('sacrifice').onclick = sacrifice;
-  $('rulesBtn').onclick = () => $('rules').showModal();
+  $('rulesBtn').onclick = () => { $('rules').showModal(); $('rules').scrollTop = 0; }; // it would open at its first button, at the end
   $('deckBtn').onclick = () => {
     $('deckGrid').innerHTML = deckRows(false);
     $('deckNote').textContent = `${plural(s.deck.length, 'card')} that you keep between stages.`;
@@ -1001,6 +1123,7 @@
   document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }));
   $('restart').onclick = () => { if (busy) return; $('rules').close(); startOver(); };
   addEventListener('keydown', e => {
+    if (e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.metaKey && !e.altKey) return $('soundBtn').click();
     if (e.ctrlKey || e.metaKey || e.altKey || !inPlay()) return;
     const k = e.key.toLowerCase();
     if (k >= '1' && k <= '8') { const c = s.room[k - 1]; if (c) pick(c.id); }
@@ -1022,7 +1145,8 @@
   }
   hot?.snapshot?.(() => ({ s }));
 
-  function boot(data) {
+  async function boot(data) {
+    await self.Materials.ready; // or the first cards would turn over without a face
     const old = data?.s || load();
     // Runs saved before a new field existed still load, but a run from before the map starts over.
     s = old?.map && (SCREENS[old.phase] || old.phase === 'room') ? { ...G.newRun(), seed: null, ...old } : G.newRun(); // no seed: a run from before seeds cannot be replayed
@@ -1030,6 +1154,7 @@
     render();
     const ro = new ResizeObserver(() => { if (busy) resized = true; else if (s.phase === 'room') sync(true); });
     ro.observe(board);
+    ro.observe($('room')); // moves when a font arrives late
   }
   hot?.ready ? hot.ready(boot) : boot(hot?.data);
 }

@@ -64,7 +64,7 @@
   };
 
   const HAZARDS = [
-    { to: 4, name: 'Road salt', svg: `<g fill="#fff"><circle class="bub b" cx="16" cy="70" r="3"/><circle class="bub" cx="88" cy="66" r="3"/></g><path d="M24 24q26-8 52 0c-4 20 8 46 4 66H20c-4-20 8-46 4-66z" fill="#ffd23f"/><path d="M58 21q10 0 18 3c-4 20 8 46 4 66H58c8-20 8-48 0-69z" fill="#dc9d18"/><path d="M26 10h12l12 8 12-8h12l-4 16H30z" fill="#fff0b3"/>${line('M30 26h40', scarf, 6)}<text x="50" y="64" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="900" font-size="22" fill="${ink}">SALT</text><path d="M2 92q14-18 26-6 10-6 18 6z" fill="#fff"/>` },
+    { to: 4, name: 'Road salt', svg: `<g fill="#fff"><circle class="bub b" cx="16" cy="70" r="3"/><circle class="bub" cx="88" cy="66" r="3"/></g><path d="M24 24q26-8 52 0c-4 20 8 46 4 66H20c-4-20 8-46 4-66z" fill="#ffd23f"/><path d="M58 21q10 0 18 3c-4 20 8 46 4 66H58c8-20 8-48 0-69z" fill="#dc9d18"/><path d="M26 10h12l12 8 12-8h12l-4 16H30z" fill="#fff0b3"/>${line('M30 26h40', scarf, 6)}<text x="50" y="64" text-anchor="middle" font-family="Nunito, Arial Black, Helvetica Neue, sans-serif" font-weight="900" font-size="19" textLength="42" lengthAdjust="spacingAndGlyphs" fill="${ink}">SALT</text><path d="M2 92q14-18 26-6 10-6 18 6z" fill="#fff"/>` },
     { to: 7, name: 'Campfire', svg: `<path class="flame" d="M50 0c4 18 28 26 28 52 0 18-12 28-28 28S22 70 22 52c0-12 8-18 12-28 4 4 7 7 9 12 5-9 9-20 7-36z" fill="#ff6a2c"/><path class="flame b" d="M50 32c4 10 15 16 15 29 0 12-7 19-15 19s-15-7-15-19c0-12 11-17 15-29z" fill="#ffd04d"/>${line('M16 90l66-18', '#5a2f22', 13)}${line('M18 72l66 18', '#8a4b34', 13)}<circle cx="84" cy="90" r="5" fill="#e2a85f"/><circle cx="16" cy="90" r="5" fill="#e2a85f"/>` },
     { to: 10, name: 'Sauna stove', svg: `${steam(32, 50, 68)}<g fill="#9aa8b5"><circle cx="28" cy="32" r="11"/><circle cx="50" cy="26" r="13"/><circle cx="72" cy="32" r="11"/></g><g fill="#6d7c8a"><circle cx="39" cy="36" r="10"/><circle cx="61" cy="36" r="10"/></g><path d="M16 38h68v46H16z" fill="#2f3b48"/><path d="M54 38h30v46H54z" fill="#1d2732"/><path d="M12 36h76v8H12z" fill="#50606f"/>${line('M24 84v8M76 84v8', '#1d2732', 7)}<path d="M28 52h44v24H28z" fill="#ff5a26"/><path class="flame b" d="M32 76c0-10 6-10 8-18 4 4 6 6 10-2 4 6 6 6 9 2 2 8 9 8 9 18z" fill="#ffd04d"/>${line('M39 52v24M50 52v24M61 52v24', '#1d2732', 3)}` },
     { to: 14, name: 'Heat wave', svg: `<g class="bob">${line('M14 30q8-10 16 0t16 0M58 22q8-10 16 0t16 0M60 62q8-10 14 0t16 0M10 66q8-10 14 0t12 0', '#ffc531', 6)}</g><path d="M38 6a12 12 0 0 1 24 0v48a20 20 0 1 1-24 0z" fill="#fff"/><path d="M50-6a12 12 0 0 1 12 12v48a20 20 0 0 1-12 36z" fill="#d5e3ee"/><circle cx="50" cy="70" r="13" fill="#ef3f24"/><path d="M45 6h10v60H45z" fill="#ef3f24"/>${line('M62 14h-6M62 26h-6M62 38h-6', ink, 3)}` },
@@ -109,7 +109,87 @@
     : card.suit === 'T' ? { name: 'Cool box', svg: CHEST }
     : { S: MONSTERS, C: HAZARDS, D: WEAPONS, H: TREATS }[card.suit].find(x => card.v <= x.to);
   const pip = suit => `<svg class="pip" viewBox="0 0 100 100" aria-hidden="true">${PIPS[suit]}</svg>`;
-  const picture = card => `<svg class="art" viewBox="-6 -12 112 116" aria-hidden="true">${floor}<g class="${'CM'.includes(card.suit) ? '' : 'bob'}">${look(card).svg}</g></svg>`;
+
+  // ---------- baking ----------
+  // A drawing becomes a stack of images: still parts together, and each part that moves on its own, in the
+  // same order. The light and the grain are worked out once per image, so moving them costs next to nothing.
+  const MOVES = ['flame', 'eye', 'wing', 'turn', 'vane', 'bub', 'bob'], MOVING = MOVES.map(c => `.${c}`).join();
+  const VIEW = [-14, -22, 128, 134];
+  // Rounds every part like clay: shade away from the light, a shine towards it, and a little tooth.
+  const CLAY = (soft = 2.6) => `<filter id="clay" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="${soft}" result="b"/><feDiffuseLighting in="b" surfaceScale="${soft * 2.1}" diffuseConstant="1.18" lighting-color="#fff6ea" result="d"><feDistantLight azimuth="235" elevation="50"/></feDiffuseLighting><feComposite in="d" in2="SourceGraphic" operator="arithmetic" k1="1.04" k2="0" k3=".1" k4="0" result="lit"/><feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 .9 0 0 0 -.33" result="n"/><feComposite in="lit" in2="n" operator="arithmetic" k1="0" k2="1" k3="-.16" k4=".02" result="t"/><feSpecularLighting in="b" surfaceScale="${soft * 1.7}" specularConstant=".62" specularExponent="26" lighting-color="#ffffff" result="s"><feDistantLight azimuth="235" elevation="42"/></feSpecularLighting><feComposite in="t" in2="s" operator="arithmetic" k2="1" k3=".55" result="u"/><feComposite in="u" in2="SourceAlpha" operator="in" result="f"/><feDropShadow in="f" dx="-1.4" dy="1.8" stdDeviation="1.5" flood-color="#0a081e" flood-opacity=".42"/></filter>`;
+  const image = (inner, view = VIEW, soft) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view.join(' ')}" width="${view[2] * 3}" height="${view[3] * 3}"><defs>${CLAY(soft)}</defs><g filter="url(#clay)">${inner}</g></svg>`)}`;
+  // Then each image is flattened to pixels, one after the other, and put in place of the drawing.
+  const flat = new Map(), queue = [];
+  let turning = false;
+  async function flatten() {
+    if (turning) return;
+    turning = true;
+    while (queue.length) {
+      const { url, key, w, h } = queue.shift(), img = new Image();
+      try {
+        img.src = url; await img.decode();
+        const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h);
+        const blob = await new Promise(ok => c.toBlob(ok)), done = new Image();
+        done.src = URL.createObjectURL(blob); await done.decode();
+        flat.get(url).src = done.src; flat.get(url).keep = done;
+        document.querySelectorAll(`img[data-k="${key}"]`).forEach(x => { x.src = done.src; });
+      } catch {} // the drawing itself stays
+      await new Promise(ok => setTimeout(ok));
+    }
+    turning = false;
+  }
+  const pixels = (url, w, h) => { if (!flat.has(url)) { flat.set(url, { src: url, key: flat.size }); queue.push({ url, key: flat.size - 1, w: Math.round(w * 3), h: Math.round(h * 3) }); flatten(); } const f = flat.get(url); return `data-k="${f.key}" src="${f.src}"`; };
+  // Where a drawing is taken apart. Made on first use, so the names in here also work without a page.
+  let bench;
+  const baked = new Map();
+  function layers(svg) {
+    if (baked.has(svg)) return baked.get(svg)();
+    if (!bench) {
+      bench = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      bench.setAttribute('style', 'position:absolute;width:0;height:0;overflow:hidden');
+      document.body.append(bench);
+    }
+    bench.innerHTML = svg;
+    const out = [], html = (node, wraps) => wraps.reduceRight((inner, g) => { const c = g.cloneNode(false); c.removeAttribute('class'); return c.outerHTML.replace('></', `>${inner}</`); }, node.outerHTML);
+    (function walk(nodes, wraps) {
+      for (const node of nodes) {
+        const move = MOVES.find(c => node.classList.contains(c));
+        if (move) {
+          // Parts turn around the point the style sheet gives them, or around their own box.
+          const b = node.getBBox(), own = { wing: node.classList.contains('r') ? [56, 56] : [44, 56], turn: [50, 50], vane: [50, 48], flame: [b.x + b.width / 2, b.y + b.height] }[move] || [b.x + b.width / 2, b.y + b.height / 2];
+          let [x, y] = own;
+          if (wraps.length && 'flame eye'.includes(move)) { const m = wraps[wraps.length - 1].getCTM().inverse && node.getCTM(), base = bench.getCTM() || new DOMMatrix(); const q = new DOMPoint(x, y).matrixTransform(new DOMMatrix([m.a, m.b, m.c, m.d, m.e, m.f])).matrixTransform(new DOMMatrix([base.a, base.b, base.c, base.d, base.e, base.f]).inverse()); [x, y] = [q.x, q.y]; }
+          out.push({ cls: node.getAttribute('class'), at: `${((x - VIEW[0]) / VIEW[2]) * 100}% ${((y - VIEW[1]) / VIEW[3]) * 100}%`, svg: html(node, wraps) });
+        } else if (node.querySelector(MOVING)) walk(node.children, [...wraps, node]);
+        else if (out.length && !out[out.length - 1].cls) out[out.length - 1].svg += html(node, wraps);
+        else out.push({ cls: '', svg: html(node, wraps) });
+      }
+    })([...bench.children], []);
+    bench.innerHTML = '';
+    out.forEach(l => { l.src = image(l.svg); });
+    const result = () => out.map(l => `<img alt="" draggable="false" class="${l.cls}" ${pixels(l.src, VIEW[2], VIEW[3])}${l.at ? ` style="transform-origin:${l.at}"` : ''}>`).join('');
+    baked.set(svg, result);
+    return result();
+  }
+  const picture = card => `<div class="art" aria-hidden="true"><i class="ground"></i><div class="${'CM'.includes(card.suit) ? 'stay' : 'bob'}">${layers(look(card).svg)}</div></div>`;
+
+  // ---------- the hero ----------
+  // The same snowman as ever, tall eye, carrot to the right and twigs for arms, now in the round.
+  const HV = [-34, -20, 168, 128];
+  const part = (svg, cls = '', soft = 3.4) => `<img alt="" draggable="false" class="${cls}" ${pixels(image(svg, HV, soft), HV[2] * 1.4, HV[3] * 1.4)}>`;
+  const snow = (id, x, y, r) => `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${x - r * 0.35}" cy="${y - r * 0.45}" r="${r * 1.7}"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#eef5fc"/><stop offset="1" stop-color="#8fb0d6"/></radialGradient>`;
+  const twig = (d, more = '') => line(d, '#5b3b4c', 5) + line(d, '#8d6078', 2.2) + more;
+  const hero = () => `<i class="h-shadow"></i><img alt="" class="h-puddle" src="${image('<ellipse cx="50" cy="96" rx="58" ry="8" fill="#9fdcf7"/><ellipse cx="40" cy="94" rx="26" ry="3" fill="#dff5ff"/>', HV, 1.6)}">
+    <div class="h-melt"><div class="h-sway">
+      <div class="h-off">${part(twig('M24 62L-6 42M4 49L2 34M4 49L-10 52'), '', 1.4)}</div>
+      ${part(`${snow('b', 50, 68, 31)}<path d="M50 38c20 0 33 13 33 30S70 98 50 98 17 85 17 68s13-30 33-30z" fill="url(#b)"/><g fill="#1b2433"><circle cx="58" cy="60" r="3.400"/><circle cx="61" cy="71" r="3.400"/><circle cx="58" cy="82" r="3.400"/></g>`)}
+      <div class="h-head">${part(`${snow('h', 50, 23, 23)}<path d="M50-1c14 0 24 10 24 23S64 46 50 46 26 36 26 22 36-1 50-1z" fill="url(#h)"/><ellipse cx="45" cy="29" rx="5" ry="3.200" fill="#ffb3a6" opacity=".55"/>`)}
+        ${part(`<path d="M62 20q3-4 8-2l34 13-34 5q-7 0-8-7-1-6 0-9z" fill="#ff8420"/>${line('M75 23l2 6M85 27l1 4', '#d15a08', 1.8)}`, 'h-nose', 1.8)}
+        <div class="h-eye">${part('<rect x="52" y="9" width="7.500" height="15" rx="3.750" fill="#141c2b"/><circle cx="57" cy="13" r="1.700" fill="#fff"/>', '', 1)}</div></div>
+      <div class="h-tail">${part('<path d="M30 42q-8 8-20 8-8 0-14 6l4 9q8-6 16-5 12 0 20-9z" fill="#c8372a"/><path d="M-2 57l4 8M4 54l3 8" stroke="#f7e9d8" stroke-width="2.200"/>', '', 1.8)}</div>
+      ${part('<path d="M27 37q23 12 47-1l3 9q-26 14-53 1z" fill="#e0432f"/><path d="M36 41l-2 8M46 44v8M56 44l1 8M66 41l3 7" stroke="#f7e9d8" stroke-width="2.400"/>', '', 1.8)}
+      <div class="h-arm"><div class="h-held"></div>${part(twig('M78 64Q92 66 102 56M102 56l7-9M102 56l11-2M102 56l2-11'), '', 1.4)}</div>
+    </div></div>`;
 
   // Small signs used around the cards.
   const snowman = `<svg class="snowman" viewBox="0 -2 100 104" aria-hidden="true">${SNOWMAN}</svg>`;
@@ -128,20 +208,22 @@
     vault: `<path d="M22 0h56q6 0 6 6v80q0 6-6 6H22q-6 0-6-6V6q0-6 6-6z" fill="#fff"/><path d="M54 0h24q6 0 6 6v80q0 6-6 6H54z" fill="#cfe3f1"/><path d="M16 36h68" stroke="#7fa3bd" stroke-width="5"/>${line('M27 12v14M27 46v20', '#7fa3bd', 6)}${flake(56, 62, 15, '#3f9be0')}<path d="M24 92h12v6H24zM64 92h12v6H64z" fill="#31475f"/>`,
     boss: SUN,
   };
-  const place = kind => `<svg class="spot" viewBox="-4 -6 108 108" aria-hidden="true">${PLACES[kind]}</svg>`;
+  const sign = svg => `<img alt="" draggable="false" ${pixels(image(svg.replace(/ class="[^"]*"/g, ''), [-8, -10, 116, 116], 1.8), 80, 80)}>`;
+  const place = kind => `<i class="spot" aria-hidden="true">${sign(PLACES[kind])}</i>`;
   const EMBLEM = {
     gate: () => [PLACES.gate, 'D'], boss: () => [SUN, 'S'],
     tunnels: () => [look({ suit: 'C', v: 3 }).svg, 'C'], slimes: () => [look({ suit: 'S', v: 2 }).svg, 'S'], scrap: () => [look({ suit: 'D', v: 2 }).svg, 'D'],
     locked: () => [BARE, 'D'], lair: () => [look({ suit: 'S', v: 14 }).svg, 'S'], tomb: () => [look({ suit: 'S', v: 13 }).svg, 'S'],
   };
   // Every road starts at an igloo door.
+  const ARCH = `<path d="M4 150V76C4 28 38 4 80 4s76 24 76 72v74h-20V80c0-34-24-56-56-56S24 46 24 80v70z" fill="#eaf6fd"/>${line('M4 70h20M136 70h20M4 110h20M136 110h20M80 3v20M30 26l14 16M130 26l-14 16', '#8fb6d2', 3)}`;
   const door = key => {
     const [svg, suit] = EMBLEM[key]();
-    return `<svg class="door" data-suit="${suit}" viewBox="0 0 160 150" aria-hidden="true"><path d="M4 150V76C4 28 38 4 80 4s76 24 76 72v74z" fill="#eaf6fd"/><path d="M80 4c42 0 76 24 76 72v74h-16V76C140 38 116 16 80 4z" fill="#b9d9ec"/><path d="M4 70h20M136 70h20M4 110h20M136 110h20M80 2v16M32 24l12 14M128 24l-12 14" stroke="#93bdd6" stroke-width="4"/><path d="M24 150V76c0-34 24-56 56-56s56 22 56 56v74z" fill="var(--hot)"/><path d="M24 150v-12q56-14 112 0v12z" fill="#fff"/><svg x="38" y="40" width="84" height="96" viewBox="-6 -12 112 116"><g class="bob">${svg}</g></svg></svg>`;
+    return `<div class="door" data-suit="${suit}" aria-hidden="true"><i></i><img alt="" class="inside" src="${image(svg.replace(/ class="[^"]*"/g, ''), [-10, -14, 120, 122])}"><img alt="" src="${image(ARCH, [0, 0, 160, 154], 3)}"></div>`;
   };
 
   // A booster pack, as tall as a card.
   const pack = `<svg class="foil" viewBox="0 0 100 140" aria-hidden="true"><path d="M4 12h92v116H4z" fill="#2f7fd0"/><path d="M62 12h34v116H38z" fill="#2467b0"/><path d="M4 85L96 51v20L4 105z" fill="#ffffff2e"/>${flake(50, 50, 28, '#fff')}<g fill="#ffc531"><path d="M4 84h92v22H4z"/></g><path d="M60 84h36v22H54z" fill="#f0a91c"/><text x="50" y="100" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="900" font-size="14" fill="${ink}">BOOSTER</text>${[0, 126].map(y => `<path d="M2 ${y}h96v14H2z" fill="#dfeaf2"/><path d="M${Array.from({ length: 12 }, (_, i) => `${7 + i * 8} ${y + 1}v12`).join('M')}" stroke="#9fb6c6" stroke-width="2.500"/>`).join('')}</svg>`;
 
-  root.Art = { pack, picture, place, pip, carrot, crack, door, rank, snowman, snowball, name: card => look(card).name, suit: s => NAMES[s] };
+  root.Art = { get hero() { return hero(); }, sun: SUN, pack, picture, place, pip, carrot, crack, door, rank, snowman, snowball, name: card => look(card).name, suit: s => NAMES[s] };
 })(self);
