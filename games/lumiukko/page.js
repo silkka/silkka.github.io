@@ -16,7 +16,7 @@ window.onSnowman = s => {
   document.body.dataset.state = s.painting ? 'painting' : menu ? 'menu' : 'play';
   if (menu && !s.painting) { $('load').hidden = true; $('choose').hidden = false; }
   const off = idle();
-  $('hud').hidden = $('streak').hidden = off; $('pad').hidden = off || !matchMedia('(pointer: coarse)').matches || s.state === 'won' || s.state === 'lost' && !s.rescue;
+  $('hud').hidden = $('streak').hidden = off; $('pad').hidden = off || !fingers() || s.state === 'won' || s.state === 'lost' && !s.rescue;
   $('where').textContent = s.level;
   fill($('snow'), s.full); fill($('lives'), Math.max(3, s.lives)); $('snow').setAttribute('aria-valuemax', s.full);
   [...$('snow').children].forEach((x, i) => x.classList.toggle('on', i < s.snow));
@@ -31,7 +31,9 @@ window.onSnowman = s => {
   $('sand').style.setProperty('--left', s.sand); $('sand').setAttribute('aria-valuenow', Math.round(s.sand * 100)); $('sand').classList.toggle('back', s.back);
   if (s.driver !== 'human' && !menu) byBot = true;
   $('ai').setAttribute('aria-pressed', s.driver === 'bot'); $('ai').textContent = s.driver === 'bot' ? 'The AI plays' : 'Let the AI play';
-  $('soundBtn').setAttribute('aria-pressed', s.sound);
+  document.querySelectorAll('.soundBtn').forEach(b => b.setAttribute('aria-pressed', s.sound));
+  if (off || !s.paused) $('pause').hidden = true;
+  if (!off && s.driver === 'human' && !s.back && was.level === s.level && s.snow < was.snow) Pad.rumble(s.snow ? 180 : 450, s.snow ? 0.6 : 1);
   if (hintFor !== s.level + s.number && !s.painting) { hintFor = s.level + s.number; hintUntil = performance.now() + 9000; setTimeout(say, 9100); }
   say();
   const won = s.state === 'won' && !off;
@@ -41,6 +43,8 @@ window.onSnowman = s => {
   if (!won && !lost) $('end').hidden = true;
   $('ai').hidden = lost;
 };
+// Which controls he has: a controller while one is in use, or else fingers or keys.
+const fingers = () => !Pad.on && matchMedia('(pointer: coarse)').matches;
 const idle = () => menu || editing() || !$('trip').hidden;
 const fill = (box, n) => { while (box.children.length < n) box.append(document.createElement('i')); while (box.children.length > n) box.lastChild.remove(); };
 // What a killstreak has earned, and how far it is to the next help.
@@ -48,7 +52,7 @@ function streak(s, was, off) {
   const round = s.streak ? (s.streak - 1) % 10 + 1 : 0, has = i => s.earned >> i & 1;
   [...$('streak').children].forEach((x, i) => {
     x.className = [has(i) && 'has', s.ready === i && 'ready', s.active >> i & 1 && 'active'].filter(Boolean).join(' ');
-    x.style.setProperty('--done', has(i) ? 1 : Math.min(1, round / s.prices[i])); x.lastChild.textContent = has(i) ? (s.ready === i ? 'G' : '✓') : s.prices[i];
+    x.style.setProperty('--done', has(i) ? 1 : Math.min(1, round / s.prices[i])); x.lastChild.textContent = has(i) ? (s.ready === i ? Pad.on ? Pad.name('call') : 'G' : '✓') : s.prices[i];
   });
   const call = document.querySelector('[data-hold=call]'); call.classList.toggle('none', s.ready < 0); call.firstChild.src = `sprites/${HELP[Math.max(0, s.ready)][0]}.png`;
   if (off || s.back || was.back || !('earned' in was) || was.level !== s.level) return;
@@ -62,21 +66,21 @@ function shout(big, small, pic) {
   b.style.animation = 'none'; b.offsetWidth; b.style.animation = ''; clearTimeout(shout.t); shout.t = setTimeout(() => { b.hidden = true; }, 2100);
 }
 function say() {
-  const s = now, touch = matchMedia('(pointer: coarse)').matches, words = idle() || s.painting || s.back || s.state === 'won' ? ''
-    : s.rescue ? `Melted! ${touch ? 'Hold the hourglass' : 'Hold R'} to turn back time${s.state === 'lost' ? ', or you will be grilled!' : '.'}` : s.state === 'lost' ? '' : s.driver === 'agent' ? 'Someone else’s AI has the controls. Time stands still while it thinks. Press a key to take over.'
-    : s.tip ? TIPS[s.tip][touch ? 1 : 0] : performance.now() < hintUntil ? s.hint : s.state === 'melted' ? `Melted! Back to the last lantern. ${s.lives === 1 ? 'This is your last try.' : `${s.lives} tries left.`}` : s.sun === 'staring' ? 'The sun is staring! Into the shade!' : s.sun === 'waking' ? 'The sun is waking up…' : '';
+  const s = now, touch = fingers(), words = idle() || s.painting || s.back || s.state === 'won' ? ''
+    : s.rescue ? `Melted! ${Pad.on ? `Hold ${Pad.name('rewind')}` : touch ? 'Hold the hourglass' : 'Hold R'} to turn back time${s.state === 'lost' ? ', or you will be grilled!' : '.'}` : s.state === 'lost' ? '' : s.driver === 'agent' ? 'Someone else’s AI has the controls. Time stands still while it thinks. Press anything to take over.'
+    : s.tip ? Pad.on ? Pad.tell(TIPS[s.tip][2]) : TIPS[s.tip][touch ? 1 : 0] : performance.now() < hintUntil ? s.hint : s.state === 'melted' ? `Melted! Back to the last lantern. ${s.lives === 1 ? 'This is your last try.' : `${s.lives} tries left.`}` : s.sun === 'staring' ? 'The sun is staring! Into the shade!' : s.sun === 'waking' ? 'The sun is waking up…' : '';
   $('say').hidden = !words; $('say').textContent = words || '';
 }
-// Moves nobody has told him about yet, for keys and for fingers.
+// Moves nobody has told him about yet, for keys, for fingers and for a controller.
 const TIPS = {
-  call: ['Your killstreak has earned help. Press G to call it in.', 'Your killstreak has earned help. Press its picture to call it in.'],
-  wall: ['Jump at the wall and keep holding towards it: he runs up. Press Space on the wall to kick off.', 'Jump at the wall and keep holding towards it: he runs up. Press ▲ on the wall to kick off.'],
-  panel: ['Jump up in front of the boards and keep holding the arrow: he runs along them. Press Space to jump off.', 'Jump up in front of the boards and keep holding the arrow: he runs along them. Press ▲ to jump off.'],
-  gun: ['Hold F to lock the smart pistol on to them. Let go to fire.', 'Hold the pistol to lock on to them. Let go to fire.'],
-  back: ['Ouch! Hold R to turn back time.', 'Ouch! Hold the hourglass to turn back time.'],
-  hook: ['Jump and hold V to hook the ring and swing. Let go to fly, or press Space to jump off it.', 'Jump and hold the hook to take the ring and swing. Let go to fly, or jump off it.'],
-  saber: ['Press C to swing the lightsaber.', 'Press the green button to swing the lightsaber.'],
-  board: ['Press B to ride the skateboard. It is fast, jumps far, and runs over chilis.', 'Press the skateboard to ride it. It is fast, jumps far, and runs over chilis.'],
+  call: ['Your killstreak has earned help. Press G to call it in.', 'Your killstreak has earned help. Press its picture to call it in.', 'Your killstreak has earned help. Press {call} to call it in.'],
+  wall: ['Jump at the wall and keep holding towards it: he runs up. Press Space on the wall to kick off.', 'Jump at the wall and keep holding towards it: he runs up. Press ▲ on the wall to kick off.', 'Jump at the wall and keep holding towards it: he runs up. Press {jump} on the wall to kick off.'],
+  panel: ['Jump up in front of the boards and keep holding the arrow: he runs along them. Press Space to jump off.', 'Jump up in front of the boards and keep holding the arrow: he runs along them. Press ▲ to jump off.', 'Jump up in front of the boards and keep holding that way: he runs along them. Press {jump} to jump off.'],
+  gun: ['Hold F to lock the smart pistol on to them. Let go to fire.', 'Hold the pistol to lock on to them. Let go to fire.', 'Hold {gun} to lock the smart pistol on to them. Let go to fire.'],
+  back: ['Ouch! Hold R to turn back time.', 'Ouch! Hold the hourglass to turn back time.', 'Ouch! Hold {rewind} to turn back time.'],
+  hook: ['Jump and hold V to hook the ring and swing. Let go to fly, or press Space to jump off it.', 'Jump and hold the hook to take the ring and swing. Let go to fly, or jump off it.', 'Jump and hold {hook} to hook the ring and swing. Let go to fly, or press {jump} to jump off it.'],
+  saber: ['Press C to swing the lightsaber.', 'Press the green button to swing the lightsaber.', 'Press {saber} to swing the lightsaber.'],
+  board: ['Press B to ride the skateboard. It is fast, jumps far, and runs over chilis.', 'Press the skateboard to ride it. It is fast, jumps far, and runs over chilis.', 'Press {board} to ride the skateboard. It is fast, jumps far, and runs over chilis.'],
 };
 // The AI behind the title just starts over.
 function again() { if (now.state !== 'lost' || !menu || editing()) return; own ? snowman.startLevel(Editor.text(own)) : snowman.start(chosen); snowman.drive('bot'); }
@@ -144,7 +148,16 @@ $('play').onclick = () => { asBot = false; own ? begin(chosen) : Trip.kept() ? T
 $('fresh').onclick = () => Trip.start();
 $('watch').onclick = () => { asBot = true; own ? begin(chosen) : Trip.start(true); };
 $('ai').onclick = () => { asBot = now.driver !== 'bot'; snowman.drive(asBot ? 'bot' : 'human'); focusGame(); };
-$('soundBtn').onclick = () => { store.set('sound', now.sound ? 'off' : 'on'); snowman.sound(!now.sound); focusGame(); };
+// The sound button and the volume are in three places, and all of them do the same.
+const HEAR = document.querySelectorAll('.soundBtn'), VOLUME = document.querySelectorAll('.volume');
+const sound = yes => { store.set('sound', yes ? 'on' : 'off'); snowman.sound(yes); };
+function volume(v) { VOLUME.forEach(x => { x.value = v; x.style.setProperty('--at', v / 100); }); snowman.volume(v / 100); }
+HEAR.forEach(b => b.onclick = () => { sound(!now.sound); if (b.closest('header')) focusGame(); });
+VOLUME.forEach(x => {
+  x.oninput = () => { volume(+x.value); store.set('volume', x.value); if (!now.sound) sound(true); };
+  x.onchange = () => snowman.play('carrot');
+  x.onpointerup = () => { if (x.closest('header')) setTimeout(focusGame); };
+});
 $('menuBtn').onclick = () => from === 'editor' ? Editor.open() : home(); $('home').onclick = home;
 $('next').onclick = () => begin(now.number + 1);
 $('again').onclick = () => now.trip ? Trip.start(Trip.demo) : begin(chosen);
@@ -155,7 +168,7 @@ $('build').onclick = () => Editor.open();
 addEventListener('keydown', e => { if (e.key === 'Escape' && now.level && !menu && !editing() && !$('link').open) $('menuBtn').click(); });
 
 // The buttons on a touch screen. Several can be held at once.
-const held = new Map(), press = () => snowman.hold([...held.values()].join(' '));
+const held = new Map(), press = () => window.snowman?.hold([...held.values(), Pad.words].join(' '));
 $('pad').addEventListener('pointerdown', e => { const b = e.target.closest('[data-hold]'); if (b) { e.preventDefault(); held.set(e.pointerId, b.dataset.hold); press(); } });
 for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { if (held.delete(e.pointerId)) press(); });
 addEventListener('pointermove', e => { if (!held.has(e.pointerId)) return; const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-hold]'); if (b && b.dataset.hold !== held.get(e.pointerId)) { held.set(e.pointerId, b.dataset.hold); press(); } });
@@ -168,6 +181,7 @@ addEventListener('pointermove', e => { if (!held.has(e.pointerId)) return; const
     while (!window.snowman) await new Promise(ok => setTimeout(ok, 20));
     // Behind the title, the AI is already playing.
     if (store.get('sound') === 'off') snowman.sound(false);
+    volume(Math.min(100, Math.max(0, +(store.get('volume') ?? 100) || 0)));
     snowman.calm(true); snowman.drive('bot'); gift();
     await Editor.receive();
   } catch (e) { $('load').textContent = 'The game could not start: ' + e.message; throw e; }

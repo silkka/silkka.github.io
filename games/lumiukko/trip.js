@@ -40,7 +40,7 @@ const Trip = (() => {
     box.innerHTML = `<div class="stand">${lives(t)}${carrots(t.purse)}<span title="Time on the road">${clock(t.ticks / 60)}</span>${gear(t)}<span class="gap"></span>${demo && t.phase !== 'won' ? '<b>The AI is choosing</b>' : ''}<button data-do="home">Menu</button></div>`
       + (t.phase === 'path' ? map(HEAD[t.paths[0].place] || 'Choose your road') + `<div class="paths">${t.paths.map(card).join('')}</div>` : t.phase === 'place' ? visit(t) : t.phase === 'won' ? won(t) : '');
     box.scrollTop = 0;
-    if (demo) think(mine); else box.querySelector('.main')?.focus({ preventScroll: true });
+    if (demo) think(mine); else ((t.phase === 'place' && t.free && box.querySelector('.goods button')) || box.querySelector('.main'))?.focus({ preventScroll: true });
   }
   const HEAD = { gate: 'The road to midsummer', boss: 'The sun waits' };
   const lives = t => `<span class="lives" role="img" aria-label="${t.lives} lives">${'<i></i>'.repeat(t.lives)}</span>`;
