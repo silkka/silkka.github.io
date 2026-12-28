@@ -53,6 +53,18 @@ kbd { font: inherit; font-weight: 800; color: var(--snow); background: #0005; bo
 
 #pad { position: fixed; inset: auto 0 0; display: flex; gap: 12px; padding: 14px max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); z-index: 2; pointer-events: none; }
 #pad button { pointer-events: auto; width: 74px; height: 74px; border-radius: 50%; font-size: 24px; opacity: .72; touch-action: none; }
+#pad { align-items: end; } @media (pointer: coarse) { #choose .small { display: none; } }
+#pad .moves { display: grid; grid-template-columns: repeat(3, 66px); gap: 10px; align-items: end; justify-items: center; }
+#pad .moves button { width: 66px; height: 66px; padding: 0; display: grid; place-items: center; } #pad .moves [data-hold=hook] { grid-column: 2; }
+#pad img { width: 44px; height: 40px; object-fit: contain; pointer-events: none; }
+.saber { width: 8px; height: 42px; border-radius: 4px; rotate: 35deg; background: linear-gradient(#eaffea 72%, #aebac6 74%); box-shadow: 0 0 9px 3px #52ff6b; pointer-events: none; }
+.lives { display: flex; gap: 5px; }
+.lives i { width: 20px; height: 26px; background: radial-gradient(circle at 10px 18px, #fff 7.500px, #0000 8px), radial-gradient(circle at 10px 7px, #fff 5.500px, #0000 6px), linear-gradient(90deg, #0000 55%, #ff8a1f 55%) 0 6px / 100% 3px no-repeat; transition: opacity .4s, filter .4s; }
+.lives .gone { opacity: .25; filter: grayscale(1); }
+/* On the grill: the words go above the fire. */
+#end.lost { place-content: start center; padding-top: clamp(76px, 12vh, 130px); }
+#end.lost .panel { background: none; box-shadow: none; max-width: none; padding: 0; gap: 16px; }
+#end.lost h2 { font-size: clamp(34px, 5.400vw, 78px); -webkit-text-stroke: .13em #3a1016; paint-order: stroke fill; color: #ffd98a; filter: drop-shadow(0 .06em 0 #1c070b) drop-shadow(0 0 .35em #ff7a2a); rotate: -1.500deg; }
 /* ---------- the editor ---------- */
 #gift h2 { font-size: 34px; } #whole { justify-self: center; } #gift { display: grid; gap: 4px; }
 body.editing { --top: 60px; --low: 92px; height: calc(100% - var(--top) - var(--low)) !important; margin-top: var(--top) !important; }
@@ -66,12 +78,13 @@ input:focus-visible, select:focus-visible { outline: 3px solid #fff; } input::pl
 #grid { position: fixed; left: 0; right: 0; top: 60px; bottom: 92px; width: 100%; height: calc(100% - 152px); cursor: crosshair; touch-action: none; z-index: 2; outline: none; }
 .pan { position: fixed; top: calc(50% - 40px); width: 46px; height: 64px; z-index: 3; opacity: .8; } #panL { left: 8px; } #panR { right: 8px; }
 #news { position: fixed; left: 50%; bottom: 108px; translate: -50% 0; max-width: min(640px, calc(100vw - 32px)); padding: 10px 18px; border-radius: 12px; background: #0b1420e0; text-align: center; z-index: 5; }
-#tools button { width: 54px; height: 72px; padding: 5px 2px 3px; display: grid; justify-items: center; align-content: space-between; font-size: 10.500px; line-height: 1; border-radius: 10px; }
-#tools i { display: block; width: 40px; height: 40px; border-radius: 7px; background: center / contain no-repeat; } #tools hr { flex: none; width: 1px; height: 54px; margin: 0 2px; border: 0; background: #fff3; }
+#tools button { flex: 1 0 46px; max-width: 54px; height: 72px; padding: 5px 2px 3px; display: grid; justify-items: center; align-content: space-between; font-size: 10.500px; line-height: 1; border-radius: 10px; }
+#tools i { display: block; width: 38px; height: 40px; border-radius: 7px; background: center / contain no-repeat; } #tools hr { flex: none; width: 1px; height: 54px; margin: 0 2px; border: 0; background: #fff3; }
 dialog { color: var(--snow); border: 0; border-radius: 16px; padding: 22px; width: min(560px, calc(100vw - 32px)); } dialog[open] { display: grid; gap: 14px; } dialog::backdrop { background: #0a1420cc; } dialog h2 { font-size: 34px; } dialog p { color: var(--soft); } #url, #sign { width: 100%; }
 
 @media (max-width: 760px) {
   header { gap: 6px 10px; padding-block: 6px; flex-wrap: wrap; } header b { font-size: 20px; } .snow { width: 96px; height: 20px; } #clock { display: none; }
+  .lives i { width: 17px; } #pad { gap: 8px; padding-inline: 10px; } #pad button { width: 60px; height: 60px; } #pad .moves { grid-template-columns: repeat(3, 58px); gap: 6px; } #pad .moves button { width: 58px; height: 58px; }
   header button { min-height: 40px; padding: 4px 11px; font-size: 14px; } #say { top: 112px; font-size: 14px; }
   .panel { padding: 16px; }
 }

@@ -6,18 +6,20 @@ let now = {}, menu = true, chosen = 0, asBot = false, hintFor = '', hintUntil = 
 // A level somebody made: { name, author, season, rows, best, by }. `from` is where he goes back to: 'link' or 'editor'.
 let own = null, from = '';
 
-$('snow').innerHTML = '<i></i>'.repeat(10);
+$('snow').innerHTML = '<i></i>'.repeat(10); $('lives').innerHTML = '<i></i>'.repeat(3);
 $('levels').innerHTML = LEVELS.map((n, i) => `<button data-level="${i}" aria-pressed="${!i}">${n}</button>`).join('');
 
+// The game waits until this returns, so nothing in here may call snowman: that would never end. Use setTimeout.
 window.onSnowman = s => {
   const was = now; now = s;
   document.body.dataset.season = s.season;
   document.body.dataset.state = s.painting ? 'painting' : menu ? 'menu' : 'play';
   if (menu && !s.painting) { $('load').hidden = true; $('choose').hidden = false; }
-  $('hud').hidden = menu || editing(); $('pad').hidden = menu || editing() || !matchMedia('(pointer: coarse)').matches || s.state === 'won';
+  $('hud').hidden = menu || editing(); $('pad').hidden = menu || editing() || !matchMedia('(pointer: coarse)').matches || s.state === 'won' || s.state === 'lost';
   $('where').textContent = s.level;
   [...$('snow').children].forEach((x, i) => x.classList.toggle('on', i < s.snow));
   $('snow').classList.toggle('low', s.snow <= 3); $('snow').setAttribute('aria-valuenow', s.snow);
+  [...$('lives').children].forEach((x, i) => x.classList.toggle('gone', i >= s.lives)); $('lives').setAttribute('aria-label', `${s.lives} lives left`);
   $('carrots').textContent = `${s.carrots}/${s.of}`;
   $('clock').textContent = time(s.seconds);
   if (s.driver !== 'human' && !menu) byBot = true;
@@ -27,15 +29,34 @@ window.onSnowman = s => {
   say();
   const won = s.state === 'won' && !menu && !editing();
   if (won && was.state !== 'won') setTimeout(finish, 1300);
-  if (!won) $('end').hidden = true;
+  const lost = s.state === 'lost';
+  if (lost && was.state !== 'lost') setTimeout(menu ? again : grilled, 1700);
+  if (!won && !lost) $('end').hidden = true;
+  $('ai').hidden = lost;
 };
 function say() {
-  const s = now, words = menu || editing() || s.painting || s.state === 'won' ? '' : s.driver === 'agent' ? 'Someone else’s AI has the controls. Time stands still while it thinks. Press a key to take over.'
-    : performance.now() < hintUntil ? s.hint : s.state === 'melted' ? 'Melted! Back to the last lantern.' : s.sun === 'staring' ? 'The sun is staring! Into the shade!' : s.sun === 'waking' ? 'The sun is waking up…' : '';
+  const s = now, words = menu || editing() || s.painting || s.state === 'won' || s.state === 'lost' ? '' : s.driver === 'agent' ? 'Someone else’s AI has the controls. Time stands still while it thinks. Press a key to take over.'
+    : s.tip ? TIPS[s.tip][matchMedia('(pointer: coarse)').matches ? 1 : 0] : performance.now() < hintUntil ? s.hint : s.state === 'melted' ? `Melted! Back to the last lantern. ${s.lives === 1 ? 'This is your last try.' : `${s.lives} tries left.`}` : s.sun === 'staring' ? 'The sun is staring! Into the shade!' : s.sun === 'waking' ? 'The sun is waking up…' : '';
   $('say').hidden = !words; $('say').textContent = words || '';
+}
+// Moves nobody has told him about yet, for keys and for fingers.
+const TIPS = {
+  hook: ['Jump and hold V to hook the ring and swing. Let go to fly, or press Space to jump off it.', 'Jump and hold the hook to take the ring and swing. Let go to fly, or jump off it.'],
+  saber: ['Press C to swing the lightsaber.', 'Press the green button to swing the lightsaber.'],
+  board: ['Press B to ride the skateboard. It is fast, jumps far, and runs over chilis.', 'Press the skateboard to ride it. It is fast, jumps far, and runs over chilis.'],
+};
+// The AI behind the title just starts over.
+function again() { if (now.state !== 'lost' || !menu || editing()) return; own ? snowman.startLevel(Editor.text(own)) : snowman.start(chosen); snowman.drive('bot'); }
+function grilled() {
+  if (now.state !== 'lost' || menu || editing()) return;
+  $('end').classList.add('lost'); $('endTitle').textContent = 'Hävisit, joten sinut grillataan';
+  $('endText').textContent = now.driver === 'human' ? 'You lost, so now you are being grilled.' : 'The AI lost, so now it is being grilled.';
+  $('next').hidden = $('dare').hidden = true; $('back').hidden = from !== 'editor'; $('again').textContent = 'Try again'; $('again').classList.add('main');
+  $('end').hidden = false; $('again').focus();
 }
 function finish() {
   if (now.state !== 'won' || menu) return;
+  $('end').classList.remove('lost'); $('again').textContent = 'Again'; $('again').classList.remove('main');
   const last = now.number === LEVELS.length - 1, who = now.driver === 'human' ? 'You' : 'The AI';
   $('endTitle').textContent = last ? 'The sun has set' : `${now.level} is behind you`;
   $('endText').textContent = `${who} got home in ${$('clock').textContent} with ${now.carrots} of ${now.of} carrots${now.melts ? ` and melted ${now.melts === 1 ? 'once' : now.melts + ' times'}` : ' and never melted'}.${last ? ' The snowman made it through the summer.' : ''}`;
@@ -62,7 +83,7 @@ const focusGame = () => { document.activeElement?.blur(); document.querySelector
 function home() {
   menu = true; snowman.pause(true); $('title').hidden = false; $('end').hidden = true;
   if (from === 'editor') { own = null; from = ''; }
-  gift(); onSnowman(now);
+  again(); gift(); onSnowman(now);
 }
 // What the title says when somebody sent a level.
 function gift() {

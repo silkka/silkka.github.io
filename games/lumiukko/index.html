@@ -14,6 +14,7 @@
 <header id="hud" hidden>
   <b id="where"></b>
   <span class="snow" id="snow" role="meter" aria-label="Snow" aria-valuemin="0" aria-valuemax="10"></span>
+  <span class="lives" id="lives" role="img"></span>
   <span class="purse"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M66 34C60 14 66 6 74 2c0 10 2 12 4 14 4-6 10-8 18-6-2 8-6 12-10 14 6 2 8 6 8 12-8 2-18 2-28-2z" fill="#4fbf6b"/><path d="M42 26C56 16 84 40 74 58 62 76 26 94 4 96 6 74 24 38 42 26z" fill="#ff8a1f"/><path d="M76 44c2 5 1 10-2 14C62 76 26 94 4 96c28-14 58-28 72-52z" fill="#d9620c"/></svg><span id="carrots"></span></span>
   <span id="clock"></span>
   <span class="gap"></span>
@@ -26,7 +27,7 @@
 <div id="pad" hidden>
   <button data-hold="left" aria-label="Left">◀</button><button data-hold="right" aria-label="Right">▶</button>
   <span class="gap"></span>
-  <button data-hold="throw" aria-label="Throw">●</button><button data-hold="jump" aria-label="Jump">▲</button>
+  <div class="moves"><button data-hold="board" aria-label="Skateboard"><img loading="lazy" src="sprites/board.png" alt=""></button><button data-hold="throw" aria-label="Throw a snowball"><img loading="lazy" src="sprites/snowball.png" alt=""></button><button data-hold="saber" aria-label="Lightsaber"><i class="saber"></i></button><button data-hold="hook" aria-label="Grappling hook, hold"><img loading="lazy" src="sprites/claw.png" alt=""></button><button data-hold="jump" aria-label="Jump">▲</button></div>
 </div>
 
 <main class="screen" id="title">
@@ -37,7 +38,7 @@
     <p id="pitch">Winter is far away for a snowman. Run through the whole year, and mind the midsummer sun.</p>
     <div class="row" id="levels"></div>
     <div class="row"><button class="main" id="play">Play</button><button id="watch">Watch the AI</button><button id="build">Build a level</button><button id="whole" hidden>The whole game</button></div>
-    <p class="small"><kbd>←</kbd> <kbd>→</kbd> walk <kbd>Space</kbd> jump <kbd>X</kbd> throw a snowball <kbd>↓</kbd> drop through planks <kbd>P</kbd> AI <kbd>Esc</kbd> menu</p>
+    <p class="small"><kbd>←</kbd> <kbd>→</kbd> walk <kbd>Space</kbd> jump <kbd>X</kbd> snowball <kbd>C</kbd> lightsaber <kbd>V</kbd> hold to hook a ring <kbd>B</kbd> skateboard <kbd>↓</kbd> drop, or longer rope <kbd>P</kbd> AI <kbd>Esc</kbd> menu</p>
   </div>
 </main>
 

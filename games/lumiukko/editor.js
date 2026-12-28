@@ -8,12 +8,12 @@ window.Editor = (() => {
   const TOOLS = [
     ['.', 'Erase', 'background:repeating-conic-gradient(#fff5 0 25%,#fff1 0 50%) 0 0/14px 14px'], null,
     ['#', 'Ground', paint('linear-gradient(#e8a04c 24%,#7a4a2c 27%,#4a2a24)')], ['i', 'Ice', paint('linear-gradient(#fff 12%,#dff5ff 14%,#6fb4e0)')], ['=', 'Plank', paint('linear-gradient(#0000 34%,#d3964a 35%,#8a5424 66%,#0000 67%)')],
-    ['p', 'Parasol', img('parasol')], ['f', 'Floe', img('floe')], ['b', 'Mushroom', img('mushroom')], ['~', 'Water', paint('linear-gradient(#bfe9ff 10%,#3f93bd 14%,#1d4a7a)')], null,
+    ['p', 'Parasol', img('parasol')], ['f', 'Floe', img('floe')], ['b', 'Mushroom', img('mushroom')], ['o', 'Ring', img('ring')], ['~', 'Water', paint('linear-gradient(#bfe9ff 10%,#3f93bd 14%,#1d4a7a)')], null,
     ['@', 'Start', 'background-image:url(data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%20100%20100%27%3E%3Ccircle%20cx=%2746%27%20cy=%2768%27%20r=%2729%27%20fill=%27%23eef5fc%27/%3E%3Ccircle%20cx=%2746%27%20cy=%2726%27%20r=%2721%27%20fill=%27%23fff%27/%3E%3Cpath%20d=%27M56%2022l36%2010-36%205z%27%20fill=%27%23ff8420%27/%3E%3Cpath%20d=%27M26%2042q20%2012%2040%200v9q-20%2010-40%200z%27%20fill=%27%23e0432f%27/%3E%3Crect%20x=%2749%27%20y=%2712%27%20width=%277%27%20height=%2714%27%20rx=%273.500%27%20fill=%27%2314202e%27/%3E%3C/svg%3E)'], ['G', 'Igloo', img('igloo')], ['K', 'Lantern', img('lanternlit')], ['c', 'Carrot', img('carrot')], ['I', 'Ice cream', img('icecream')], null,
     ['x', 'Chili', img('chili')], ['k', 'Cactus', img('cactus')], ['m', 'Mosquito', img('mosquito')], ['V', 'Volcano', img('volcano')], ['v', 'Icicle', img('icicle')], null,
     ['F', 'Campfire', 'background-image:url(sprites/flame.png),url(sprites/logs.png)'], ['S', 'Stove', img('stove')], ['s', 'Salt', img('salt')],
   ];
-  const HINTS = { p: 'A roof against the sun. You can stand on it.', f: 'Sinks soon after you step on it.', b: 'Throws you seven tiles up.', i: 'Slippery.', '~': 'Costs three snow. Put it between banks.', v: 'Falls when he walks under it. Hang it from something.', K: 'He comes back here after a meltdown.', V: 'Throws lava. Three snowballs put it out.', S: 'Steams now and then. Stand on it in between.', k: 'Never jump on it. Freeze it first.', m: 'Flies back and forth, two tiles each way.', '@': 'Where he starts. There is only one.', G: 'The way out. There is only one.', x: 'Walks to the edge and back. Jump on it.', '.': 'You can also erase with the right mouse button.' };
+  const HINTS = { p: 'A roof against the sun. You can stand on it.', f: 'Sinks soon after you step on it.', b: 'Throws you seven tiles up.', i: 'Slippery.', '~': 'Costs three snow. Put it between banks.', v: 'Falls when he walks under it. Hang it from something.', K: 'He comes back here after a meltdown.', V: 'Throws lava. Three snowballs or three cuts put it out.', S: 'Steams now and then. Stand on it in between.', o: 'The hook holds on to it. Eight tiles apart, over a gap, makes a good swing.', k: 'Never jump on it. Cut it, or freeze it first.', m: 'Flies back and forth, two tiles each way.', '@': 'Where he starts. There is only one.', G: 'The way out. There is only one.', x: 'Walks to the edge and back. Jump on it, cut it, or run it over.', '.': 'You can also erase with the right mouse button.' };
 
   // ---------- a level ----------
   const blank = () => {
@@ -188,7 +188,7 @@ window.Editor = (() => {
     const bytes = Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
     const [v, name, author, season, map, best, by] = JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream('deflate-raw'), 40000)));
     const rows = String(map).split('\n');
-    if (v !== 1 || !SEASONS[season] || rows.length !== ROWS || rows.some(r => r.length !== rows[0].length || r.length > LONGEST || /[^.#i=pfb~FSscIKG@xkVmv]/.test(r))) throw new Error('not a level');
+    if (v !== 1 || !SEASONS[season] || rows.length !== ROWS || rows.some(r => r.length !== rows[0].length || r.length > LONGEST || /[^.#i=pfb~FSscIKG@xkVmvo]/.test(r))) throw new Error('not a level');
     return { id: '', name: clean(name).slice(0, 40), author: clean(author).slice(0, 24), season: SEASONS[season], rows, best: Math.max(0, Math.min(5999, Math.floor(+best) || 0)), by: clean(by).slice(0, 24) };
   }
   async function share(l) {
