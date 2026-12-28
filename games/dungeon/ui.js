@@ -17,6 +17,7 @@
   const pool = new Map(); // card id -> element on the table
   const born = new Map(); // card id -> box, for cards that appear in the room instead of coming off the pile
   let s, busy = false, resized = false;
+  let queue = [], open = false; // cards tapped while another one is played, and whether more can join them
   let undo = []; // earlier states during one shop visit
   let log = []; // the events of every move in this run
 
@@ -98,7 +99,7 @@
     return [hurt, lost ? 'bad' : 'good'];
   }
 
-  // Moves every card to where the state says it is. New cards come off the draw pile.
+  // Moves every card to where the state says it is. New cards come off the draw pile: returns how many.
   function sync(jump) {
     const want = new Map();
     setPlaces(s.room.length);
@@ -177,7 +178,21 @@
       el.querySelector('.hit').title = about(t.card);
     }
     holds();
+    return n;
   }
+  // Waits until that many new cards have landed. Before that, a tap could hit one on its way to another place.
+  // It looks at the cards and not only the clock, as a slow phone draws them late, but it never waits for long.
+  async function landing(n) {
+    await wait(Math.max(120, n * 90));
+    // After a resize they are on their way to the old places, and `free` puts them right.
+    for (const from = performance.now(); performance.now() - from < (resized ? 300 : 3000) && s.room.some(flying);) await wait(30);
+  }
+  const flying = (card, i) => {
+    const el = card && pool.get(card.id);
+    if (!el) return false;
+    const a = box(el), b = box(slots[i]);
+    return Math.hypot(a.x - b.x, a.y - b.y) > b.w * 0.1;
+  };
 
   // How a used card goes: hot things burn up, treats melt, spells go up in sparks and the rest falls.
   function drop(el) {
@@ -681,25 +696,50 @@
   }
   // Ends an animation. A resize during it left cards in the old places, so line them up again.
   function free() {
-    busy = false;
+    busy = open = false;
     if (resized && s.phase === 'room') sync(true);
     resized = false;
   }
   const inPlay = () => !busy && s.phase === 'room' && !document.querySelector('dialog[open]');
 
+  // Cards are played one at a time. A card tapped during another one's turn waits in line, so quick taps
+  // all count, in the order they were made. The line never goes past the end of the day.
+  function lineUp(id) {
+    if (!open || queue.includes(id) || queue.length >= s.need - s.faced || !s.room.some(c => c && c.id === id)) return;
+    queue.push(id);
+    Sound.play('tap');
+    showLine();
+  }
+  function showLine() {
+    for (const [id, el] of pool) {
+      const i = queue.indexOf(id);
+      if (i < 0) delete el.dataset.turn; else el.dataset.turn = i ? 'Then' : 'Next';
+    }
+  }
+  function playNext() {
+    // An earlier card can take a waiting one off the table.
+    const id = inPlay() ? queue.find(q => s.room.some(c => c && c.id === q)) : undefined;
+    queue = id === undefined ? [] : queue.slice(queue.indexOf(id) + 1);
+    showLine();
+    if (id !== undefined) pick(id);
+  }
+
   async function pick(id) {
+    if (busy) return lineUp(id);
     if (!inPlay()) return;
-    const el = pool.get(id), before = s.draw.length, had = s.weapon ? s.weapon.slain.length : 0;
+    const el = pool.get(id), had = s.weapon ? s.weapon.slain.length : 0;
     const events = advance(G.face(s, id));
     if (!events) return;
     busy = true;
+    open = s.phase === 'room' && !find(events, 'dealt');
+    if (!open) { queue = []; showLine(); }
     try {
       await show(events, events[0].card, el);
       if (s.phase === 'room') {
-        sync();
+        const dealt = sync();
         const kills = s.weapon ? s.weapon.slain.length : 0;
         if (kills > Math.max(had, 1)) setTimeout(combo, 260, kills);
-        await wait(before !== s.draw.length ? 420 : 120);
+        await landing(dealt);
       } else {
         // The dungeon is over: clear the table, then show what happens next.
         hudHealth();
@@ -709,7 +749,7 @@
         await wait(650);
         render();
       }
-    } finally { free(); }
+    } finally { free(); playNext(); }
   }
 
   // The kills spiral into the weapon, which goes under the snow.
@@ -764,8 +804,7 @@
         setTimeout(() => el.remove(), calm.matches ? 0 : 620 + i * 60);
       });
       await wait(560);
-      sync();
-      await wait(420);
+      await landing(sync());
     } finally { free(); }
   }
 
@@ -1091,7 +1130,7 @@
   });
   async function begin(step) {
     busy = true;
-    try { advance(step); render(); await wait(500); } finally { free(); }
+    try { advance(step); await landing(render()); } finally { free(); }
   }
 
   // ---------- dialogs, keys, saving ----------
@@ -1124,7 +1163,7 @@
   $('restart').onclick = () => { if (busy) return; $('rules').close(); startOver(); };
   addEventListener('keydown', e => {
     if (e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.metaKey && !e.altKey) return $('soundBtn').click();
-    if (e.ctrlKey || e.metaKey || e.altKey || !inPlay()) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || !(open || inPlay()) || document.querySelector('dialog[open]')) return;
     const k = e.key.toLowerCase();
     if (k >= '1' && k <= '8') { const c = s.room[k - 1]; if (c) pick(c.id); }
     else if (k === 'h') runAway();

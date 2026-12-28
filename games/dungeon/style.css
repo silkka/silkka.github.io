@@ -264,6 +264,9 @@ header i { font-style: normal; opacity: .75; }
   .card.live:hover .foil { opacity: .42; }
 }
 .card.live:active .tilt { transform: scale(.96); transition-duration: .06s; }
+/* Tapped while another card is played: it waits for its turn. */
+.card[data-turn] .tilt { transform: translateY(-10px); }
+.card[data-turn]::after { content: attr(data-turn); position: absolute; z-index: 6; left: 50%; top: calc(var(--w) * .3); transform: translateX(-50%); padding: 0 .7em; border-radius: 99px; background: var(--carrot); color: var(--ink); font: 800 max(13px, calc(var(--w) * .12))/1.7 Nunito, sans-serif; pointer-events: none; }
 .kills { pointer-events: none; }
 
 /* Effects */
