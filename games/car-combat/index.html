@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car Combat</title>
+<meta name="description" content="Close-quarters car combat in an arena.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23201a15'/><circle cx='8' cy='8' r='4.2' fill='none' stroke='%23ffbd2e' stroke-width='1.6'/><path d='M8 1v4M8 11v4M1 8h4M11 8h4' stroke='%23ffbd2e' stroke-width='1.6'/></svg>">
+<style>
+  @font-face { font-family: Racing; src: url(assets/fonts/racing.ttf); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1511; }
+  #stage { position: fixed; inset: 0; }
+  canvas { display: block; outline: none; touch-action: none; }
+  #boot {
+    position: fixed; inset: 0; display: grid; place-content: center; gap: 18px;
+    background: #1b1511; color: #faf6eb; font: 34px Racing, sans-serif; text-align: center;
+  }
+  #boot p { margin: 0; max-width: 30ch; }
+  #bar { width: 260px; height: 9px; margin: auto; border-radius: 9px; background: #ffffff1f; overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0; border-radius: 9px; background: #ffbd2e; }
+  #boot.failed #bar { display: none; }
+  #boot.failed p { font-size: 22px; line-height: 1.4; }
+  #crew {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 10px;
+    width: max-content;    align-items: center; justify-content: center; max-width: min(860px, calc(100vw - 32px)); box-sizing: border-box;
+    padding: 11px 16px; border-radius: 14px; background: #17120ef2; color: #faf3e4; font: 16px/1.3 system-ui, sans-serif;
+  }
+  #crew[hidden], #crew [hidden] { display: none; }
+  #crew button, #crew input { font: inherit; border-radius: 8px; padding: 8px 14px; }
+  #crew button { color: inherit; background: #ffffff1c; border: 0; cursor: pointer; }
+  #crew button:hover { background: #ffffff30; }
+  #crew button.main { background: #ffbd2e; color: #201a15; font-weight: 650; }
+  #crew button.main:hover { background: #ffcb58; }
+  #crew input { width: 9.5em; color: inherit; background: #ffffff12; border: 1px solid #ffffff30; padding: 7px 10px; }
+  #crew label { display: flex; gap: 9px; align-items: center; }
+  #crew :focus-visible { outline: 2px solid #ffbd2e; outline-offset: 2px; }
+  #players { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  #players span::before {
+    content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 7px; background: var(--c);
+  }
+  #bots { display: flex; gap: 7px; align-items: center; }
+  #bots button { width: 36px; padding: 8px 0; font-weight: 650; }
+  #bots button:disabled { opacity: .35; cursor: default; }
+  #bots output { min-width: 1.2em; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; }
+  #crew p { margin: 0; color: #cbbfa9; }
+  #tune {
+    position: fixed; top: 0; right: 0; bottom: 0; width: 330px; overflow-y: auto; box-sizing: border-box;
+    padding: 16px 18px 24px; background: #17120eeb; color: #faf3e4; font: 14px/1.35 system-ui, sans-serif;
+  }
+  #tune[hidden] { display: none; }
+  #tune h2 { margin: 18px 0 6px; font-size: 15px; color: #ffbd2e; }
+  #tune h2:first-of-type { margin-top: 12px; }
+  #tune label { display: grid; grid-template-columns: 1fr auto; margin: 7px 0; }
+  #tune input { accent-color: #ffbd2e; }
+  #tune input[type=range] { grid-column: 1 / -1; width: 100%; margin: 3px 0 0; }
+  #tune input[type=number] {
+    width: 62px; box-sizing: border-box; text-align: right; font: inherit; font-variant-numeric: tabular-nums;
+    color: #cbbfa9; background: none; border: 1px solid #ffffff24; border-radius: 5px; padding: 1px 5px;
+    appearance: textfield; -moz-appearance: textfield;
+  }
+  #tune input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+  #tune .changed input[type=number] { color: #ffbd2e; border-color: #ffbd2e80; }
+  #tune .was { grid-column: 1 / -1; justify-self: end; font-size: 12px; padding: 2px 7px; margin-top: 2px; }
+  #tune label:not(.changed) .was { display: none; }
+  #tune .locked { opacity: .4; }
+  #tune p { margin: 10px 0 0; color: #cbbfa9; }
+  #tune a { color: inherit; }
+  #tune .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  #tune button {
+    font: inherit; color: inherit; background: #ffffff1c; border: 0; border-radius: 7px; padding: 7px 11px; cursor: pointer;
+  }
+  #tune button:hover { background: #ffffff30; }
+  #tune button[aria-pressed=true] { background: #ffbd2e; color: #201a15; }
+  #tune :focus-visible { outline: 2px solid #ffbd2e; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="game" tabindex="0"></canvas></div>
+<aside id="tune" hidden aria-label="Tuning"></aside>
+<form id="crew" hidden aria-label="Play with friends">
+  <p id="crewnote" role="status" hidden></p>
+  <div id="players" hidden></div>
+  <label id="who">Your name <input id="name" maxlength="14" autocomplete="nickname" spellcheck="false"></label>
+  <div id="bots" role="group" aria-label="Bots">Bots
+    <button id="fewer" type="button" aria-label="Fewer bots">&minus;</button>
+    <output id="botcount">1</output>
+    <button id="more" type="button" aria-label="More bots">+</button>
+  </div>
+  <button id="join" class="main" type="submit">Play with friends</button>
+  <button id="invite" class="main" type="button" hidden>Copy invite link</button>
+  <button id="alone" type="button" hidden>Play alone</button>
+</form>
+<div id="boot"><p id="note">Loading</p><div id="bar"><i id="fill"></i></div></div>
+<script>
+  // Drawing every pixel of a high-density screen is too slow for a game with
+  // this much smoke. Tell the engine the screen is at most 1.5x and let the
+  // browser stretch the result. `?sharp=2` in the address raises the limit.
+  (() => {
+    const limit = Number(new URLSearchParams(location.search).get("sharp")) || 1.5;
+    const real = Object.getOwnPropertyDescriptor(window, "devicePixelRatio");
+    if (!real || !real.get || devicePixelRatio <= limit) return;
+    Object.defineProperty(window, "devicePixelRatio", {
+      configurable: true, get: () => Math.min(real.get.call(window), limit),
+    });
+    // Without this the engine reads the true pixel size of the canvas instead.
+    if (window.ResizeObserverEntry) delete ResizeObserverEntry.prototype.devicePixelContentBoxSize;
+  })();
+
+  // Browsers keep sound off until the player does something. The engine opens
+  // its audio output at startup, so remember it and wake it on first input.
+  (() => {
+    const Real = window.AudioContext || window.webkitAudioContext;
+    if (!Real) return;
+    const open = [];
+    // Several explosions at once add up to more than the speakers can play.
+    // Send everything through a limiter so that it gets squeezed, not cut off.
+    const connect = AudioNode.prototype.connect;
+    const limiters = new WeakMap();
+    AudioNode.prototype.connect = function (to, ...rest) {
+      if (!(to instanceof AudioDestinationNode)) return connect.call(this, to, ...rest);
+      let limiter = limiters.get(to);
+      if (!limiter) {
+        limiter = new DynamicsCompressorNode(to.context, { threshold: -14, knee: 8, ratio: 20, attack: 0.002, release: 0.18 });
+        const trim = new GainNode(to.context, { gain: 0.6 });
+        connect.call(limiter, trim);
+        connect.call(trim, to);
+        limiters.set(to, limiter);
+      }
+      return connect.call(this, limiter, ...rest);
+    };
+    window.AudioContext = class extends Real {
+      constructor(...args) { super(...args); open.push(this); }
+    };
+    const wake = () => { for (const c of open) if (c.state !== "running") c.resume(); };
+    for (const e of ["pointerdown", "keydown", "touchend"]) window.addEventListener(e, wake, true);
+  })();
+
+  // The engine asks for each file once and waits for ever if that fails, so
+  // give shaky connections a few more chances.
+  (() => {
+    const real = window.fetch.bind(window);
+    const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+    window.fetch = async (...args) => {
+      for (let attempt = 0; ; attempt++) {
+        // Also give up on a server that accepts the request but never answers.
+        const stalled = new AbortController();
+        const timer = setTimeout(() => stalled.abort(), 12000);
+        try {
+          const res = await real(args[0], { ...args[1], signal: stalled.signal });
+          clearTimeout(timer);
+          if (res.ok || (res.status < 500 && res.status !== 429)) return res;
+          if (attempt >= 5) throw new Error("status " + res.status);
+        } catch (e) {
+          clearTimeout(timer);
+          if (attempt >= 5) {
+            window.dispatchEvent(new CustomEvent("download-failed"));
+            throw e;
+          }
+        }
+        await pause(250 * 2 ** attempt);
+      }
+    };
+  })();
+</script>
+<script src="friends.js"></script>
+<script type="module">
+  import init, * as game from "./car_combat.js";
+  const { tuning_fields, set_tuning, net_join, net_state } = game;
+  friends.start(game);
+
+  const boot = document.getElementById("boot");
+  const fail = (text) => {
+    boot.style.display = "";
+    boot.classList.add("failed");
+    document.getElementById("note").textContent = text;
+  };
+  window.addEventListener("game-ready", () => {
+    boot.style.display = "none";
+    canvas.focus();
+    buildTuning();
+    buildCrew();
+  });
+  window.addEventListener("download-failed", () =>
+    fail("Some of the game didn't download. Check your connection and reload the page."));
+  const canvas = document.getElementById("game");
+  const panel = document.getElementById("tune");
+  const crew = document.getElementById("crew");
+  // Clicks and keys on these are not for the game.
+  const ours = (t) => panel.contains(t) || crew.contains(t);
+  // Arrow keys and space must not scroll an embedding page.
+  window.addEventListener("keydown", (e) => {
+    if (!ours(e.target) && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+  });
+  window.addEventListener("pointerdown", (e) => { if (!ours(e.target)) canvas.focus(); });
+  // The right button fires the mortar.
+  window.addEventListener("contextmenu", (e) => { if (!ours(e.target)) e.preventDefault(); });
+
+  // The mouse turns the camera, so the game needs all of it while you play.
+  // The sliders need it back: T frees it, a click on the game takes it again.
+  const held = () => document.pointerLockElement === canvas;
+  const grab = () => {
+    if (held() || !canvas.requestPointerLock) return;
+    // Refused for a moment after Esc; the next click works.
+    canvas.requestPointerLock()?.catch?.(() => {});
+  };
+  canvas.addEventListener("pointerdown", grab);
+  document.addEventListener("pointerlockchange", () => {
+    set_tuning("look", held() ? 1 : 0);
+    // Esc gives the mouse back without telling the page about the key.
+    if (!held() && panel.hidden && !net.paused) set_tuning("pause", 1);
+  });
+
+  const load = (name, other) => { try { return JSON.parse(localStorage.getItem(name)) ?? other; } catch { return other; } };
+  const keep = (name, value) => { try { localStorage.setItem(name, JSON.stringify(value)); } catch {} };
+
+  // Test drive: no bots, sliders open. Remembered between visits.
+  let testing = false, showTest = () => {}, setBots = () => {}, net = { stage: "solo", paused: true };
+  function testDrive(on, begin) {
+    // Everybody would lose their bots, so this is for playing alone.
+    if (on && net.stage !== "solo") return;
+    testing = on;
+    keep("car-combat-test", on);
+    set_tuning("test", on ? 1 : 0);
+    if (begin) set_tuning("start", 1);
+    panel.hidden = !on;
+    if (on) document.exitPointerLock?.();
+    showTest();
+  }
+
+  // Sliders for every number the game exposes, remembered between visits.
+  function buildTuning() {
+    const store = "car-combat-tuning";
+    const fields = JSON.parse(tuning_fields());
+    let saved = load(store, {});
+    const show = (n) => String(Number(n.toFixed(2)));
+    const make = (tag, props = {}, ...kids) => {
+      const el = Object.assign(document.createElement(tag), props);
+      el.append(...kids);
+      return el;
+    };
+    const rows = [];
+
+    const test = make("button", { type: "button", textContent: "Test drive, no bots" });
+    test.onclick = () => { testDrive(!testing, true); canvas.focus(); };
+    const hint = make("p");
+    const bots = make("div", { className: "row" }, "Bots");
+    // Remembered for playing alone. Online it starts at one per player.
+    const most = 8;
+    let count = Number(new URLSearchParams(location.search).get("bots") ?? load("car-combat-bots", 1));
+    let trust = 0;
+    setBots = (change) => {
+      trust = Date.now() + 1000;
+      count = Math.min(most, Math.max(0, change(count)));
+      if (net.stage === "solo") keep("car-combat-bots", count);
+      set_tuning("bots", count);
+      showTest();
+      canvas.focus();
+    };
+    if (count !== 1) set_tuning("bots", count);
+    for (const n of [0, 1, 2, 3, 4, 6, 8]) {
+      const b = make("button", { type: "button", textContent: n });
+      b.onclick = () => setBots(() => n);
+      bots.append(b);
+    }
+    showTest = () => {
+      const online = net.stage !== "solo", guest = online && !net.host;
+      test.setAttribute("aria-pressed", testing);
+      test.style.display = online ? "none" : "";
+      bots.style.display = testing || guest ? "none" : "";
+      // The server's answer to quick clicks lags behind them.
+      if (online && Date.now() > trust) count = net.bots ?? count;
+      const bar = document.getElementById("bots");
+      bar.hidden = testing || (online && net.stage !== "playing");
+      document.getElementById("botcount").textContent = count;
+      for (const [id, end] of [["fewer", 0], ["more", most]]) {
+        const b = document.getElementById(id);
+        b.hidden = guest;
+        b.disabled = count === end;
+      }
+      // The host's car settings are everyone's, so that nobody has a better car.
+      for (const r of rows) r.lock(guest && r.field.group !== "Mouse and camera");
+      hint.textContent = guest ? "The host decides how the cars drive. Mouse and camera are yours. Click the game to look around, T hides this panel."
+        : online ? "You are the host: car settings are for everyone. Click the game to look around, T hides this panel."
+        : testing ? "Click the game to look around, T gets the mouse back. B brings the bots back. R puts the car back at the start."
+        : "B starts a test drive. Click the game to look around, T hides this panel.";
+      for (const b of bots.querySelectorAll("button")) b.setAttribute("aria-pressed", Number(b.textContent) === count);
+    };
+    const copy = make("button", { type: "button", textContent: "Copy changes" });
+    copy.onclick = async () => {
+      const text = fields.filter((f) => f.key in saved).map((f) => `${f.key} = ${show(saved[f.key])}  (was ${f.value})`).join("\n");
+      let note = "Nothing changed";
+      if (text) {
+        try { await navigator.clipboard.writeText(text); note = "Copied"; } catch { note = "Copying was blocked"; }
+      }
+      copy.textContent = note;
+      setTimeout(() => (copy.textContent = "Copy changes"), 1500);
+      canvas.focus();
+    };
+    const reset = make("button", { type: "button", textContent: "Reset all" });
+    reset.onclick = () => { saved = {}; keep(store, saved); for (const r of rows) r.put(r.field.value); canvas.focus(); };
+    panel.replaceChildren(make("div", { className: "row" }, test), bots, hint, make("div", { className: "row" }, copy, reset));
+
+    let group = "";
+    for (const f of fields) {
+      if (f.group !== group) panel.append(make("h2", { textContent: (group = f.group) }));
+      const onOff = f.key === "boost_endless";
+      const slider = make("input", onOff ? { type: "checkbox" } : { type: "range", min: f.min, max: f.max, step: (f.max - f.min) / 200 });
+      const box = make("input", { type: "number", min: f.min, max: f.max, step: "any" });
+      const back = make("button", { type: "button", className: "was", textContent: `Back to ${show(f.value)}` });
+      const label = onOff ? make("label", {}, f.label, slider) : make("label", {}, f.label, box, slider, back);
+      box.setAttribute("aria-label", f.label);
+      const put = (v) => {
+        if (onOff) slider.checked = v > 0.5; else slider.value = v;
+        if (document.activeElement !== box) box.value = show(v);
+        label.classList.toggle("changed", f.key in saved);
+        set_tuning(f.key, v);
+      };
+      const choose = (v) => {
+        v = Math.min(f.max, Math.max(f.min, v));
+        if (v === f.value) delete saved[f.key]; else saved[f.key] = v;
+        keep(store, saved);
+        put(v);
+      };
+      slider.oninput = () => choose(onOff ? Number(slider.checked) : Number(slider.value));
+      slider.onchange = () => canvas.focus();
+      box.oninput = () => { if (box.value !== "" && Number.isFinite(Number(box.value))) choose(Number(box.value)); };
+      box.onkeydown = (e) => { if (e.key === "Enter" || e.key === "Escape") canvas.focus(); };
+      box.onblur = () => put(saved[f.key] ?? f.value);
+      back.onclick = (e) => { e.preventDefault(); choose(f.value); canvas.focus(); };
+      rows.push({ field: f, put, lock: (on) => { for (const el of label.querySelectorAll("input, button")) el.disabled = on; label.classList.toggle("locked", on); } });
+      panel.append(label);
+      // Settings in the address win over remembered ones.
+      if (new URLSearchParams(location.search).has(f.key)) {
+        const v = Number(new URLSearchParams(location.search).get(f.key));
+        slider.value = v; box.value = show(v);
+      } else if (f.key in saved) put(saved[f.key]);
+      else { if (!onOff) slider.value = f.value; box.value = show(f.value); }
+    }
+    const about = make("a", { href: "licenses.txt", target: "_blank", textContent: "Libraries, fonts and their licences" });
+    panel.append(make("p", {}, about));
+    showTest();
+    if (new URLSearchParams(location.search).has("test") || load("car-combat-test", false)) testDrive(true, false);
+  }
+  // Playing together. A game is a code in the address; whoever opens the link
+  // is in it. The first one there is the host.
+  function buildCrew() {
+    const $ = (id) => document.getElementById(id);
+    const paint = { car_red: "#e2533c", car_blue: "#4a90e2", car_green: "#63b84d", car_yellow: "#f0c02e" };
+    const wanted = () => (new URLSearchParams(location.search).get("room") || "").toUpperCase();
+    let seen = "", resting = true;
+    const nameBox = $("name");
+    nameBox.value = load("car-combat-name", "");
+    // Letters that can't be mistaken for one another.
+    const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[n % 31]).join("");
+    // "localhost" means nothing to a friend; the server knows a better address.
+    const here = ["localhost", "127.0.0.1"].includes(location.hostname);
+    let origin = location.origin;
+    if (here) fetch("share").then((r) => (r.ok ? r.text() : "")).then((t) => { if (t.startsWith("http")) origin = t; seen = ""; }).catch(() => {});
+    const invite = async () => {
+      const link = `${origin}${location.pathname}?room=${wanted()}`;
+      let note = "Link copied";
+      try { await navigator.clipboard.writeText(link); } catch { note = link; }
+      $("invite").textContent = note;
+      setTimeout(() => ($("invite").textContent = "Copy invite link"), 2500);
+    };
+    // Games run in the host's page, unless this web server offers to do it.
+    const served = fetch("games").then((r) => (r.ok ? r.text() : "")).then((t) => t.trim() === "yes").catch(() => false);
+    let joining = false;
+    const join = async (mine) => {
+      if (joining) return;
+      joining = true;
+      const name = nameBox.value.trim();
+      if (name) keep("car-combat-name", name);
+      if (testing) testDrive(false, false);
+      panel.hidden = true;
+      let where = "friend";
+      if (await served) where = location.origin.replace(/^http/, "ws") + "/play";
+      else if (mine || friends.hosted(wanted())) { friends.host(wanted()); where = "home"; }
+      else friends.guest(wanted());
+      net_join(where, wanted(), name);
+    };
+    crew.onsubmit = (e) => {
+      e.preventDefault();
+      // After a refusal the button starts over with the same link.
+      if (net.stage === "refused") return location.reload();
+      if (net.stage !== "solo" || joining) return;
+      const mine = !wanted();
+      if (mine) {
+        const to = new URL(location.href);
+        to.searchParams.set("room", newCode());
+        history.replaceState(null, "", to);
+        invite();
+      }
+      join(mine);
+      canvas.focus();
+    };
+    $("fewer").onclick = () => setBots((n) => n - 1);
+    $("more").onclick = () => setBots((n) => n + 1);
+    $("invite").onclick = () => { invite(); canvas.focus(); };
+    $("alone").onclick = async () => {
+      await friends.over();
+      const to = new URL(location.href);
+      to.searchParams.delete("room");
+      location.href = to;
+    };
+
+    const show = () => {
+      const now = net_state();
+      if (!now || now + friends.trouble === seen) return;
+      seen = now + friends.trouble;
+      const was = net.stage;
+      net = JSON.parse(now);
+      if (net.paused !== resting) {
+        resting = net.paused;
+        if (resting) document.exitPointerLock?.(); else if (panel.hidden) grab();
+      }
+      const solo = net.stage === "solo", playing = net.stage === "playing", refused = net.stage === "refused";
+      if (playing) friends.listen();
+      crew.hidden = !net.paused && (solo || playing);
+      $("who").hidden = !solo;
+      $("join").hidden = !solo && !refused;
+      $("join").textContent = refused ? "Try again" : wanted() ? "Join your friends" : "Play with friends";
+      $("alone").hidden = solo && !wanted();
+      $("alone").textContent = playing ? "Leave" : "Play alone";
+      $("invite").hidden = !playing || net.players.length >= 4;
+      const note = { connecting: "Joining\u2026", lost: "Connection lost. Trying again\u2026", refused: net.why }[net.stage]
+        ?? (playing && net.players.length < 2 ? (here && origin === location.origin
+          ? "Only this computer can join. Start the server with --lan for others."
+          : friends.trouble || `Send the link to up to three friends.${friends.hosting ? " Keep this page open: the game runs in it." : ""}`) : "");
+      $("crewnote").textContent = note;
+      $("crewnote").hidden = !note;
+      $("players").hidden = !playing;
+      $("players").replaceChildren(...(net.players ?? []).map((p) => {
+        const el = document.createElement("span");
+        el.textContent = p.name + (p.me ? " (you)" : "");
+        el.style.setProperty("--c", paint[p.model] ?? "#ccc");
+        return el;
+      }));
+      if (was !== net.stage || playing) showTest();
+    };
+    show();
+    setInterval(show, 200);
+    // Someone who has played before goes straight in.
+    if (wanted()) { if (nameBox.value) join(); else nameBox.focus(); }
+  }
+
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || ["number", "text"].includes(e.target.type)) return;
+    if (e.code === "KeyT") {
+      if (panel.hidden || held()) { panel.hidden = false; document.exitPointerLock?.(); }
+      else { panel.hidden = true; if (!net.paused) grab(); }
+      canvas.focus();
+    }
+    if (e.code === "KeyB") { testDrive(!testing, true); canvas.focus(); }
+  });
+
+  async function start() {
+    if (!document.createElement("canvas").getContext("webgl2")) {
+      return fail("This browser has WebGL 2 turned off, and the game needs it to draw.");
+    }
+    const res = await fetch("car_combat_bg.wasm");
+    if (!res.ok) return fail("The game file didn't download. Reload the page to try again.");
+    // Content-Length is the compressed size, so use the real size from the build.
+    const total = Number("67939606") || 0;
+    let got = 0;
+    const counted = res.body.pipeThrough(new TransformStream({
+      transform(chunk, out) {
+        got += chunk.byteLength;
+        if (total) document.getElementById("fill").style.width = Math.min(100, got / total * 100) + "%";
+        out.enqueue(chunk);
+      },
+    }));
+    const body = new Response(counted, { headers: { "Content-Type": "application/wasm" } });
+    try {
+      await init({ module_or_path: body });
+    } catch (e) { onError(e); }
+  }
+  function onError(e) {
+    // The engine leaves its event loop by throwing; that one is expected.
+    if (String(e).includes("Using exceptions for control flow")) return;
+    console.error(e);
+    fail("The game stopped while starting. Reload the page to try again.");
+  }
+  start();
+</script>
+</body>
+</html>

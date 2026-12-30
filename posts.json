@@ -1,5 +1,18 @@
 [
   {
+    "title": "Car Combat",
+    "description": "Close-quarters car combat in an arena. Turn on the spot with the handbrake and rocket boosters, ram everyone, and fight bots alone or with up to three friends through a link.",
+    "topic": "Games",
+    "date": "Dec 30, 2026",
+    "image_url": "/images/carCombat.png",
+    "external_links": [
+      "/games/car-combat/"
+    ],
+    "slug": "car-combat",
+    "category": "games",
+    "content": ""
+  },
+  {
     "title": "Lumiukon loikka",
     "description": "A platformer about a snowman who has to run through the whole year. Play it yourself, let the AI play it, or build a level and send it to a friend as a link.",
     "topic": "Games",
